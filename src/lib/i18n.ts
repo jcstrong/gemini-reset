@@ -118,7 +118,7 @@ const dict = {
       scopePartial: 'Partial',
       scopeBanked: 'Banked',
       scopePaidOnly: 'Paid-only',
-      searchPlaceholder: 'Search announcements, @handles, models…',
+      searchPlaceholder: 'Search posts or @handles…',
       searchAria: 'Search announcements',
       clearSearch: 'Clear search',
       sortNewest: 'Newest',
@@ -142,7 +142,7 @@ const dict = {
           id: 'what-is-reset',
           question: 'What is a one-off reset vs. my normal 5-hour / weekly refresh?',
           answer:
-            'Your Antigravity plan includes standard recurring quota refreshes (5-hour rolling windows and weekly cycles) that reset automatically on a schedule. A one-off reset is an unscheduled manual flush issued by the Google team — usually alongside major model launches, bug fixes, holidays, or capacity upgrades — that immediately clears your current usage counters so you can keep building without waiting for your normal cycle.',
+            'Your Antigravity plan includes standard recurring quota refreshes that reset automatically on a schedule — 5-hour rolling windows plus weekly caps on Pro and Ultra, weekly caps on Free and Plus (see the official plans page). A one-off reset is an unscheduled manual flush issued by the Google team — usually alongside major model launches, bug fixes, holidays, or capacity upgrades — that immediately clears your current usage counters so you can keep building without waiting for your normal cycle.',
           linkLabel: 'View official Antigravity plans & quota docs',
           linkUrl: 'https://antigravity.google/docs/plans',
         },
@@ -377,7 +377,7 @@ const dict = {
           id: 'what-is-reset',
           question: '临时配额重置与常规的 5 小时 / 每周刷新有什么区别？',
           answer:
-            'Antigravity 方案本身包含按固定周期自动恢复的常规配额刷新（如 5 小时滚动窗口和每周额度）。临时配额重置（One-off reset）是 Google 团队在常规周期之外手动触发的一次性清零——通常伴随新模型发布、故障修复、节假日或算力升级——会立刻清空当前用量计数，无需等待常规刷新。',
+            'Antigravity 方案本身包含按固定周期自动恢复的常规配额刷新（Pro / Ultra 为 5 小时滚动窗口加每周上限，Free / Plus 为每周上限，以官方方案页为准）。临时配额重置（One-off reset）是 Google 团队在常规周期之外手动触发的一次性清零——通常伴随新模型发布、故障修复、节假日或算力升级——会立刻清空当前用量计数，无需等待常规刷新。',
           linkLabel: '查看 Antigravity 官方方案与配额文档',
           linkUrl: 'https://antigravity.google/docs/plans',
         },

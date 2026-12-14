@@ -92,7 +92,7 @@ export function WaitGauge({ stats, locale }: WaitGaugeProps) {
             style={{ left: `${currentPct}%` }}
           >
             <span className="absolute -top-7 whitespace-nowrap rounded-md border border-blue-500/40 dark:border-violet-400/40 bg-zinc-950 dark:bg-zinc-50 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-zinc-50 dark:text-zinc-950 shadow-xs">
-              {t.waitGauge.nowMarker} · {daysSinceLast}d
+              {t.waitGauge.nowMarker} · {interpolate(t.waitGauge.daysShort, { n: daysSinceLast })}
             </span>
             <span className="h-5 w-2.5 rounded-full gemini-gradient-bg ring-2 ring-white dark:ring-zinc-950 shadow-xs" />
           </div>
@@ -101,16 +101,16 @@ export function WaitGauge({ stats, locale }: WaitGaugeProps) {
         {/* Shared baseline for Min, Median, and Max labels */}
         <div className="relative mt-3 h-4 font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
           <span className="absolute left-0 top-0">
-            {t.waitGauge.minLabel} {minGapDays.toFixed(1)}d
+            {t.waitGauge.minLabel} {interpolate(t.waitGauge.daysShort, { n: minGapDays.toFixed(1) })}
           </span>
           <span
             className="absolute top-0 -translate-x-1/2 text-zinc-600 dark:text-zinc-300 whitespace-nowrap"
             style={{ left: `${Math.min(82, Math.max(22, medianPct))}%` }}
           >
-            {t.waitGauge.medianLabel} {medianGapDays.toFixed(1)}d
+            {t.waitGauge.medianLabel} {interpolate(t.waitGauge.daysShort, { n: medianGapDays.toFixed(1) })}
           </span>
           <span className="absolute right-0 top-0">
-            {t.waitGauge.maxLabel} {Math.round(longestGapDays)}d
+            {t.waitGauge.maxLabel} {interpolate(t.waitGauge.daysShort, { n: Math.round(longestGapDays) })}
           </span>
         </div>
       </div>
