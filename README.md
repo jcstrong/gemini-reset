@@ -2,7 +2,7 @@
 
 > 今天 Gemini / Antigravity 的配额重置了吗？—— 非官方的一次性额度重置追踪看板：时间线、间隔统计、公告原文，中英双语。
 
-- 线上地址：<https://gemini-reset.pages.dev>（自定义域名 `gemini-reset.is-an.ai` 注册中）
+- 线上地址：<https://gemini-reset.is-an.ai>（备用：<https://gemini-reset.pages.dev>；Cloudflare Pages 项目 `gemini-reset`，子域来自 [is-an.ai](https://is-an.ai)）
 - 数据来源：[Gemini Resets](https://gemini-resets.com/)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)），本项目只做前端呈现与统计
 - 非官方项目，与 Google 无关。Gemini、Antigravity 是 Google LLC 的商标
 
