@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gemini Reset — Quota Reset Status & History</title>
+    <meta name="description" content="Unofficial dashboard tracking Google's one-off Gemini and Antigravity quota resets, wait distributions, and announcement history." />
+    <meta property="og:title" content="Gemini Reset — Quota Reset Status & History" />
+    <meta property="og:description" content="Unofficial dashboard tracking Google's one-off Gemini and Antigravity quota resets, wait distributions, and announcement history." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <script>
+      (function () {
+        try {
+          var theme = localStorage.getItem('gemini-reset-theme');
+          if (theme === 'light') {
+            document.documentElement.classList.remove('dark');
+          } else {
+            document.documentElement.classList.add('dark');
+          }
+          var lang = localStorage.getItem('gemini-reset-lang');
+          if (lang === 'zh') {
+            document.documentElement.lang = 'zh-CN';
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-zinc-50 text-zinc-950 dark:bg-zinc-950 dark:text-zinc-50 antialiased selection:bg-blue-500/20 selection:text-blue-600 dark:selection:text-blue-300">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

@@ -1,0 +1,6 @@
+{
+  "name": "Gemini Reset",
+  "description": "Unofficial dashboard tracking Google's one-off Gemini and Antigravity quota resets, wait distributions, and announcement history.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
