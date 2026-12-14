@@ -1,38 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, RotateCcw } from 'lucide-react';
-import { AboutData } from '@/src/components/AboutData';
-import { Faq } from '@/src/components/Faq';
-import { Feed } from '@/src/components/Feed';
-import { Footer } from '@/src/components/Footer';
-import { GapHistogram } from '@/src/components/GapHistogram';
-import { MonthlyChart } from '@/src/components/MonthlyChart';
-import { Nav } from '@/src/components/Nav';
-import { StatTiles } from '@/src/components/StatTiles';
-import { StatusHero } from '@/src/components/StatusHero';
-import { Timeline } from '@/src/components/Timeline';
-import { Button } from '@/src/components/ui/button';
-import { Skeleton } from '@/src/components/ui/skeleton';
-import { WaitGauge } from '@/src/components/WaitGauge';
-import { WeekdayStrip } from '@/src/components/WeekdayStrip';
+import { HeroStage } from '@/src/components/HeroStage';
+import { KingdomBackdrop } from '@/src/components/KingdomBackdrop';
+import { MoonCollection } from '@/src/components/MoonCollection';
+import { MoonDetailModal } from '@/src/components/MoonDetailModal';
+import { OdysseyLog } from '@/src/components/OdysseyLog';
+import { TopHud } from '@/src/components/TopHud';
 import { getDictionary, type Locale } from '@/src/lib/i18n';
+import { assignResetMoons, type DecoratedResetEvent } from '@/src/lib/moons';
 import { computeStats } from '@/src/lib/stats';
-import type {
-  ResetsPayload,
-  SummaryDefinitions,
-  SummaryPayload,
-} from '@/src/lib/types';
+import type { ResetsPayload } from '@/src/lib/types';
 
 const THEME_STORAGE_KEY = 'gemini-reset-theme';
 const LANG_STORAGE_KEY = 'gemini-reset-lang';
-
-const FALLBACK_DEFINITIONS: SummaryDefinitions = {
-  reset: 'The usage counters were flushed, so a limit that had been reached works again.',
-  banked:
-    'A reset each person applies themselves, at a time they choose, instead of one that lands on everyone at once. When the announcement gives a deadline, it is in usable_until.',
-  partial: 'A reset that covered part of the quota or a subset of users.',
-  limit_change:
-    'The ceiling itself moved. Nothing was flushed, so a limit change is not counted as a reset.',
-};
 
 function getInitialTheme(): 'dark' | 'light' {
   try {
@@ -51,57 +31,23 @@ function getInitialLocale(): Locale {
   } catch {
     // ignore storage errors
   }
+  if (typeof navigator !== 'undefined' && navigator.language.toLowerCase().startsWith('zh')) {
+    return 'zh';
+  }
   return 'en';
-}
-
-function DashboardSkeleton({ label }: { label: string }) {
-  return (
-    <div className="space-y-10" role="status" aria-label={label}>
-      <div className="space-y-4">
-        <Skeleton className="h-4 w-48" />
-        <Skeleton className="h-11 w-full max-w-2xl" />
-        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-6 space-y-5">
-          <div className="flex items-center gap-3">
-            <Skeleton className="h-9 w-9 rounded-lg" />
-            <div className="space-y-2 flex-1">
-              <Skeleton className="h-7 w-52" />
-              <Skeleton className="h-4 w-72" />
-            </div>
-          </div>
-          <div className="border-t border-zinc-200 dark:border-zinc-800 pt-5 space-y-3">
-            <Skeleton className="h-4 w-64" />
-            <Skeleton className="h-5 w-full max-w-xl" />
-            <Skeleton className="h-4 w-80" />
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <Skeleton className="col-span-2 h-24 rounded-xl" />
-        <Skeleton className="h-24 rounded-xl" />
-        <Skeleton className="h-24 rounded-xl" />
-        <Skeleton className="h-24 rounded-xl" />
-        <Skeleton className="h-24 rounded-xl" />
-        <Skeleton className="h-24 rounded-xl" />
-        <Skeleton className="h-24 rounded-xl" />
-      </div>
-
-      <Skeleton className="h-44 w-full rounded-xl" />
-      <Skeleton className="h-64 w-full rounded-xl" />
-    </div>
-  );
 }
 
 export default function App() {
   const [theme, setTheme] = useState<'dark' | 'light'>(getInitialTheme);
   const [locale, setLocale] = useState<Locale>(getInitialLocale);
   const [resetsData, setResetsData] = useState<ResetsPayload | null>(null);
-  const [summaryData, setSummaryData] = useState<SummaryPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedItem, setSelectedItem] = useState<DecoratedResetEvent | null>(null);
   const [now] = useState<Date>(() => new Date());
 
   const t = getDictionary(locale);
+  const isDark = theme === 'dark';
 
   useEffect(() => {
     const root = document.documentElement;
@@ -119,36 +65,27 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en';
+    document.title = t.meta.pageTitle;
     try {
       localStorage.setItem(LANG_STORAGE_KEY, locale);
     } catch {
       // ignore
     }
-  }, [locale]);
+  }, [locale, t.meta.pageTitle]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [resetsRes, summaryRes] = await Promise.all([
-        fetch('/data/resets.json'),
-        fetch('/data/summary.json').catch(() => null),
-      ]);
-
+      const resetsRes = await fetch('/data/resets.json');
       if (!resetsRes.ok) {
         throw new Error(`HTTP ${resetsRes.status}`);
       }
-
       const resetsJson = (await resetsRes.json()) as ResetsPayload;
       if (!resetsJson || !Array.isArray(resetsJson.data)) {
         throw new Error('Malformed resets.json payload');
       }
       setResetsData(resetsJson);
-
-      if (summaryRes && summaryRes.ok) {
-        const summaryJson = (await summaryRes.json()) as SummaryPayload;
-        setSummaryData(summaryJson);
-      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load data');
     } finally {
@@ -165,6 +102,16 @@ export default function App() {
     [resetsData, now]
   );
 
+  const moonAssignment = useMemo(
+    () => (resetsData ? assignResetMoons(resetsData.data) : null),
+    [resetsData]
+  );
+
+  const lastResetDecorated = useMemo(() => {
+    if (!stats?.lastReset || !moonAssignment) return null;
+    return moonAssignment.byId.get(stats.lastReset.id) ?? null;
+  }, [stats, moonAssignment]);
+
   const toggleTheme = useCallback(() => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   }, []);
@@ -174,106 +121,88 @@ export default function App() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-zinc-50 text-zinc-950 dark:bg-zinc-950 dark:text-zinc-50 flex flex-col">
+    <div className="relative min-h-svh flex flex-col">
+      <KingdomBackdrop isDark={isDark} />
+
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-zinc-900 focus:px-3 focus:py-2 focus:text-xs focus:font-medium focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-slate-950 focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-white"
       >
-        {t.skipToContent}
+        {t.meta.skipToContent}
       </a>
 
-      <Nav
+      <TopHud
         locale={locale}
         onToggleLocale={toggleLocale}
         theme={theme}
         onToggleTheme={toggleTheme}
+        totalMoons={stats?.totalResets ?? null}
       />
 
-      <main
-        id="main-content"
-        className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6 lg:px-8 pt-8 sm:pt-12 pb-6"
-      >
+      <main id="main-content" className="flex-1">
         {loading ? (
-          <DashboardSkeleton label={t.loading.label} />
-        ) : error || !resetsData || !stats ? (
+          <div
+            role="status"
+            aria-label={t.loading.label}
+            className="flex min-h-[calc(100svh-5rem)] flex-col items-center justify-center gap-4 px-4 text-center"
+          >
+            <div className="h-24 w-24 rounded-full bg-sky-300/35 blur-md animate-pulse" />
+            <p className="font-display text-base font-bold text-slate-800 dark:text-sky-100">
+              {t.loading.caption}
+            </p>
+          </div>
+        ) : error || !resetsData || !stats || !moonAssignment ? (
           <div
             role="alert"
-            data-testid="error-state"
-            className="mx-auto max-w-lg rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/75 p-8 text-center space-y-4 my-12"
+            className="mx-auto my-20 max-w-md rounded-3xl border p-8 text-center backdrop-blur-xl odyssey-card bg-white/85 border-white text-slate-900 dark:bg-slate-950/70 dark:border-white/15 dark:text-sky-50"
           >
-            <div className="mx-auto inline-flex h-11 w-11 items-center justify-center rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
-              <AlertCircle className="h-5 w-5" aria-hidden="true" />
+            <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-full bg-rose-500/15 text-rose-500 dark:text-rose-300">
+              <AlertCircle className="h-6 w-6" aria-hidden="true" />
             </div>
-            <div className="space-y-1.5">
-              <h1 className="text-lg font-semibold text-zinc-950 dark:text-zinc-50">
-                {t.error.title}
-              </h1>
-              <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                {t.error.description}
-              </p>
-            </div>
-            <Button onClick={() => void loadData()}>
+            <h1 className="mt-4 font-display text-xl font-bold">{t.error.title}</h1>
+            <p className="mt-1.5 text-sm text-slate-600 dark:text-sky-200/75">
+              {t.error.description}
+            </p>
+            <button
+              type="button"
+              onClick={() => void loadData()}
+              className="mt-5 inline-flex items-center gap-2 rounded-full bg-amber-400 px-5 py-2.5 font-display text-sm font-bold text-amber-950 shadow-md transition hover:scale-[1.03] active:scale-95 cursor-pointer"
+            >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
-              {t.error.retry}
-            </Button>
+              <span>{t.error.retry}</span>
+            </button>
           </div>
         ) : (
-          <div className="space-y-14 sm:space-y-16">
-            {/* 1. Hero / Status + Stat Tiles + 2. Wait Gauge */}
-            <section id="status" className="space-y-4">
-              <StatusHero stats={stats} now={now} locale={locale} />
-              <StatTiles stats={stats} locale={locale} />
-              <WaitGauge stats={stats} locale={locale} />
-            </section>
+          <>
+            {/* The Single Protagonist */}
+            <HeroStage
+              stats={stats}
+              locale={locale}
+              isDark={isDark}
+              lastResetDecorated={lastResetDecorated}
+              nextMoon={moonAssignment.nextMoon}
+            />
 
-            {/* 3. History Timeline + Monthly Bar Chart */}
-            <section id="history" className="space-y-4">
-              <Timeline events={resetsData.data} now={now} locale={locale} />
-              <MonthlyChart
-                months={stats.monthlyCounts}
-                locale={locale}
-                theme={theme}
-              />
-            </section>
+            {/* Supporting Cast 1: Collected 10-color Power Moons */}
+            <MoonCollection
+              allItems={moonAssignment.newestFirst}
+              resetItems={moonAssignment.resetsNewestFirst}
+              locale={locale}
+              onSelect={setSelectedItem}
+            />
 
-            {/* 4. Weekday Strip "Will it reset today?" */}
-            <section id="odds">
-              <WeekdayStrip shares={stats.weekdayShares} locale={locale} />
-            </section>
-
-            {/* 5. Gap Analysis (Histogram + Top 5 longest waits) */}
-            <section id="gaps">
-              <GapHistogram
-                buckets={stats.histogram}
-                topWaits={stats.topWaits}
-                locale={locale}
-                theme={theme}
-              />
-            </section>
-
-            {/* 6. Announcement Feed */}
-            <section id="feed">
-              <Feed events={resetsData.data} now={now} locale={locale} />
-            </section>
-
-            {/* 7. FAQ Accordion */}
-            <section id="faq">
-              <Faq stats={stats} locale={locale} />
-            </section>
-
-            {/* 8. About the Data */}
-            <section id="data">
-              <AboutData
-                meta={resetsData.meta}
-                definitions={summaryData?.definitions ?? FALLBACK_DEFINITIONS}
-                locale={locale}
-              />
-            </section>
-          </div>
+            {/* Supporting Cast 2: Whisper-quiet Flight Log & Footer */}
+            <OdysseyLog stats={stats} meta={resetsData.meta} locale={locale} />
+          </>
         )}
       </main>
 
-      <Footer locale={locale} />
+      <MoonDetailModal
+        item={selectedItem}
+        locale={locale}
+        isDark={isDark}
+        onClose={() => setSelectedItem(null)}
+      />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { assignResetMoons, ODYSSEY_MOON_PALETTE } from './moons';
 import {
   computeStats,
   gapsBetweenResets,
@@ -128,4 +129,32 @@ test('isPaidOnlyScope distinguishes paid-only from all/free scopes', () => {
   assert.equal(isPaidOnlyScope('all plans, paid and free'), false);
   assert.equal(isPaidOnlyScope('everyone'), false);
   assert.equal(isPaidOnlyScope('all'), false);
+});
+
+test('assignResetMoons cycles through all 10 Odyssey moon colors chronologically', () => {
+  const { resetsNewestFirst, newestFirst, nextMoon } = assignResetMoons(resetsPayload.data);
+  assert.equal(ODYSSEY_MOON_PALETTE.length, 10);
+  assert.equal(resetsNewestFirst.length, 19);
+  assert.equal(newestFirst.length, 30);
+
+  // Oldest reset (#1) gets index 0 (yellow); 11th reset (#11) wraps to yellow; 19th reset (#19) gets index 8 (red)
+  const oldest = resetsNewestFirst[resetsNewestFirst.length - 1];
+  const eleventh = resetsNewestFirst.find((r) => r.resetNumber === 11);
+  const latest = resetsNewestFirst[0];
+
+  assert.equal(oldest.resetNumber, 1);
+  assert.equal(oldest.moon?.id, 'yellow');
+  assert.equal(eleventh?.moon?.id, 'yellow');
+  assert.equal(latest.resetNumber, 19);
+  assert.equal(latest.moon?.id, 'red');
+  // Next upcoming reset (#20) will unlock index 9 (pale_gold / Moon Kingdom)
+  assert.equal(nextMoon.id, 'pale_gold');
+
+  // Policy/limit changes do not receive Power Moons
+  const policies = newestFirst.filter((item) => !isResetEvent(item.event));
+  assert.equal(policies.length, 11);
+  for (const p of policies) {
+    assert.equal(p.moon, null);
+    assert.equal(p.resetNumber, null);
+  }
 });

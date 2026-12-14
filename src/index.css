@@ -2,65 +2,9 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-}
-
-:root {
-  --background: #fafafa;
-  --foreground: #09090b;
-  --card: #ffffff;
-  --card-foreground: #09090b;
-  --popover: #ffffff;
-  --popover-foreground: #09090b;
-  --primary: #18181b;
-  --primary-foreground: #fafafa;
-  --secondary: #f4f4f5;
-  --secondary-foreground: #18181b;
-  --muted: #f4f4f5;
-  --muted-foreground: #52525b;
-  --accent: #f4f4f5;
-  --accent-foreground: #18181b;
-  --border: #e4e4e7;
-  --input: #e4e4e7;
-  --ring: #3b82f6;
-}
-
-.dark {
-  --background: #09090b;
-  --foreground: #fafafa;
-  --card: #111114;
-  --card-foreground: #fafafa;
-  --popover: #141418;
-  --popover-foreground: #fafafa;
-  --primary: #fafafa;
-  --primary-foreground: #09090b;
-  --secondary: #18181b;
-  --secondary-foreground: #fafafa;
-  --muted: #18181b;
-  --muted-foreground: #a1a1aa;
-  --accent: #27272a;
-  --accent-foreground: #fafafa;
-  --border: #27272a;
-  --input: #27272a;
-  --ring: #60a5fa;
+  --font-display: "Fredoka", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 html {
@@ -73,8 +17,109 @@ html.dark {
   color-scheme: dark;
 }
 
-section[id] {
-  scroll-margin-top: 4.5rem;
+body {
+  margin: 0;
+  min-height: 100svh;
+  overflow-x: hidden;
+  background-color: #36a4ff;
+  color: #10203a;
+  transition: background-color 450ms ease, color 300ms ease;
+}
+
+html.dark body {
+  background-color: #070f28;
+  color: #f4f8ff;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* Super Mario Odyssey tactile pill & brochure card shadows */
+.odyssey-pill {
+  box-shadow:
+    0 6px 20px -6px rgba(8, 18, 48, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.odyssey-card {
+  box-shadow:
+    0 12px 32px -12px rgba(7, 16, 44, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* Odyssey Kingdom Sky backdrops */
+.kingdom-sky-day {
+  background:
+    radial-gradient(circle at 82% 14%, rgba(255, 249, 204, 0.72) 0%, rgba(255, 249, 204, 0) 34%),
+    radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 56%),
+    linear-gradient(180deg, #1b87f5 0%, #4db9ff 36%, #99deff 72%, #e8f7ff 100%);
+}
+
+.kingdom-sky-night {
+  background:
+    radial-gradient(circle at 50% 34%, rgba(56, 128, 255, 0.24) 0%, rgba(16, 30, 74, 0) 54%),
+    radial-gradient(circle at 84% 14%, rgba(74, 178, 255, 0.22) 0%, rgba(74, 178, 255, 0) 30%),
+    linear-gradient(180deg, #060b20 0%, #0b163b 42%, #132257 78%, #1a2d68 100%);
+}
+
+@keyframes float-slow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+
+@keyframes cloud-drift {
+  0%,
+  100% {
+    transform: translateX(0px);
+  }
+  50% {
+    transform: translateX(14px);
+  }
+}
+
+@keyframes ribbon-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.92) translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-float-slow {
+  animation: float-slow 5.5s ease-in-out infinite;
+}
+
+.animate-twinkle {
+  animation: twinkle 3.6s ease-in-out infinite;
+}
+
+.animate-cloud-drift {
+  animation: cloud-drift 11s ease-in-out infinite;
+}
+
+.animate-ribbon-pop {
+  animation: ribbon-pop 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -88,43 +133,4 @@ section[id] {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-}
-
-/* Gemini accent gradient utility used sparingly for verdict, active indicators, and reset ticks */
-.gemini-gradient-bg {
-  background-image: linear-gradient(135deg, #3b82f6 0%, #7c3aed 100%);
-}
-
-.gemini-gradient-text {
-  background-image: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-/* Accordion radix height animation */
-@keyframes accordion-down {
-  from {
-    height: 0;
-  }
-  to {
-    height: var(--radix-accordion-content-height);
-  }
-}
-
-@keyframes accordion-up {
-  from {
-    height: var(--radix-accordion-content-height);
-  }
-  to {
-    height: 0;
-  }
-}
-
-.animate-accordion-down {
-  animation: accordion-down 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.animate-accordion-up {
-  animation: accordion-up 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }

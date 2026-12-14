@@ -1,0 +1,68 @@
+import * as THREE from 'three';
+import { ALL_MOON_VARIANTS, type MoonVariantId } from './moons';
+import {
+  addOdysseyLighting,
+  buildOdysseyMoonRig,
+  createMoonEnvironment,
+  createOdysseyMoonGeometry,
+} from './threeMoon';
+
+let cachedThumbnails: Record<MoonVariantId, string> | null = null;
+
+/**
+ * Renders crisp transparent 3D thumbnails for all 10 Kingdom colors plus the
+ * collected (ghost) moon, the Multi Moon and the Power Star using ONE brief offscreen WebGLRenderer pass (immediately disposed).
+ */
+export function getMoonThumbnails(): Record<MoonVariantId, string> | null {
+  if (cachedThumbnails) return cachedThumbnails;
+  if (typeof document === 'undefined') return null;
+
+  try {
+    const size = 220;
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      preserveDrawingBuffer: true,
+      powerPreference: 'high-performance',
+    });
+    renderer.setSize(size, size, false);
+    renderer.setPixelRatio(1);
+    renderer.toneMapping = THREE.NeutralToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    const envTexture = createMoonEnvironment(renderer);
+    renderer.setClearColor(0x000000, 0);
+
+    const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 30);
+    camera.position.set(0, 0.04, 5.4);
+    camera.lookAt(0, 0, 0);
+
+    const sharedGeo = createOdysseyMoonGeometry(96, 12);
+    const specs = ALL_MOON_VARIANTS;
+    const result = {} as Record<MoonVariantId, string>;
+
+    for (const spec of specs) {
+      const scene = new THREE.Scene();
+      scene.environment = envTexture;
+      addOdysseyLighting(scene, true);
+
+      const rig = buildOdysseyMoonRig(spec, sharedGeo);
+      rig.root.rotation.y = spec.kind === 'star' ? -0.25 : -0.42;
+      rig.root.rotation.x = 0.1;
+      scene.add(rig.haloSprite);
+      scene.add(rig.root);
+
+      renderer.render(scene, camera);
+      result[spec.id] = renderer.domElement.toDataURL('image/png');
+      rig.dispose();
+    }
+
+    sharedGeo.dispose();
+    envTexture.dispose();
+    renderer.dispose();
+    cachedThumbnails = result;
+    return cachedThumbnails;
+  } catch {
+    return null;
+  }
+}

@@ -3,16 +3,25 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Gemini Reset — Quota Reset Status & History</title>
+    <title>Gemini Reset — Did Google Reset Quota Today?</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="description" content="Unofficial dashboard tracking Google's one-off Gemini and Antigravity quota resets, wait distributions, and announcement history." />
-    <meta property="og:title" content="Gemini Reset — Quota Reset Status & History" />
-    <meta property="og:description" content="Unofficial dashboard tracking Google's one-off Gemini and Antigravity quota resets, wait distributions, and announcement history." />
+    <meta
+      name="description"
+      content="One-glance status page tracking Google's one-off Gemini & Antigravity quota resets — styled after Super Mario Odyssey's Power Moons."
+    />
+    <meta property="og:title" content="Gemini Reset — Did Google Reset Quota Today?" />
+    <meta
+      property="og:description"
+      content="One-glance status page tracking Google's one-off Gemini & Antigravity quota resets."
+    />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+SC:wght@400;500;700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
     <script>
       (function () {
         try {
@@ -25,14 +34,15 @@
           var lang = localStorage.getItem('gemini-reset-lang');
           if (lang === 'zh') {
             document.documentElement.lang = 'zh-CN';
+          } else {
+            document.documentElement.lang = 'en';
           }
         } catch (e) {}
       })();
     </script>
   </head>
-  <body class="bg-zinc-50 text-zinc-950 dark:bg-zinc-950 dark:text-zinc-50 antialiased selection:bg-blue-500/20 selection:text-blue-600 dark:selection:text-blue-300">
+  <body class="antialiased selection:bg-amber-300/30 selection:text-amber-100">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-
