@@ -4,7 +4,7 @@ import type { OdysseyMoonSpec } from '@/src/lib/moons';
 import {
   addOdysseyLighting,
   buildOdysseyMoonRig,
-  createMoonEnvironment,
+  moonPose,
   createOdysseyMoonGeometry,
   createSparkleTexture,
   type BuiltMoonRig,
@@ -90,8 +90,7 @@ export function PowerMoonCanvas({
     container.appendChild(canvas);
 
     const scene = new THREE.Scene();
-    const envTexture = createMoonEnvironment(renderer);
-    scene.environment = envTexture;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 40);
     camera.position.set(0, 0.05, compact ? 5.3 : 5.65);
     camera.lookAt(0, 0, 0);
@@ -109,7 +108,6 @@ export function PowerMoonCanvas({
         lightGroup.add(tempScene.children[0]);
       }
     };
-    setupLights(isDarkRef.current);
 
     const sharedGeo = createOdysseyMoonGeometry(compact ? 100 : 140, compact ? 12 : 15);
     const pivot = new THREE.Group();
@@ -141,9 +139,9 @@ export function PowerMoonCanvas({
       sparkles.push({
         sprite,
         baseAngle: (i / sparkleCount) * Math.PI * 2 + Math.random() * 0.4,
-        radius: 1.55 + Math.random() * 0.95,
+        radius: 1.15 + Math.random() * 0.77,
         speed: (0.28 + Math.random() * 0.36) * (i % 2 === 0 ? 1 : -1),
-        yOffset: (Math.random() - 0.5) * 1.9,
+        yOffset: (Math.random() - 0.5) * 2.44,
         yAmp: 0.18 + Math.random() * 0.28,
         phase: Math.random() * Math.PI * 2,
         baseScale,
@@ -161,7 +159,9 @@ export function PowerMoonCanvas({
     };
 
     // Interactive rotation & bounce state
-    let rotY = -0.26;
+    let rotY = moonPose(specRef.current);
+    let idleTime = 0;
+    let dragDistance = 0;
     let rotX = 0.08;
     let velY = 0;
     let velX = 0;
@@ -172,13 +172,14 @@ export function PowerMoonCanvas({
     let lastY = 0;
 
     const triggerBurst = () => {
+      if (reducedMotion) return;
       bounceTime = 0;
-      velY += 0.14;
+      const triple = specRef.current.kind === 'multi';
       for (let i = 0; i < sparkles.length; i++) {
         const sp = sparkles[i];
         const theta = Math.random() * Math.PI * 2;
         const phi = (Math.random() - 0.5) * Math.PI * 0.8;
-        const speed = 2.2 + Math.random() * 2.4;
+        const speed = (triple ? 4.5 : 3.4) + Math.random() * 2.4;
         sp.sprite.position.set(0, 0, 0.2);
         sp.burstVel.set(
           Math.cos(theta) * Math.cos(phi) * speed,
@@ -190,8 +191,17 @@ export function PowerMoonCanvas({
     };
     triggerBurstFnRef.current = triggerBurst;
 
+    let activeId: OdysseyMoonSpec['id'] | undefined;
     const rebuildMoon = (nextSpec: OdysseyMoonSpec, dark: boolean) => {
       setupLights(dark);
+      canvas.style.filter = 'drop-shadow(0 3px 4px ' + (dark ? '#02082466' : '#23305d33') + ') ' +
+        'drop-shadow(0 0 ' + (compact ? 5 : 9) + 'px ' + nextSpec.baseHex + (dark ? '66' : '42') + ')';
+      if (activeId === nextSpec.id) return;
+      const switching = activeId !== undefined;
+      activeId = nextSpec.id;
+      rotY = moonPose(nextSpec);
+      rotX = 0.08;
+      velY = velX = idleTime = 0;
       if (currentRig) {
         pivot.remove(currentRig.root);
         scene.remove(currentRig.haloSprite);
@@ -201,7 +211,7 @@ export function PowerMoonCanvas({
       scene.add(currentRig.haloSprite);
       pivot.add(currentRig.root);
       updateSparkleColors(nextSpec);
-      triggerBurst();
+      if (switching) triggerBurst();
     };
     rebuildMoonFnRef.current = rebuildMoon;
     rebuildMoon(specRef.current, isDarkRef.current);
@@ -212,6 +222,8 @@ export function PowerMoonCanvas({
       const h = Math.max(1, container.clientHeight);
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
+      // Fit the shorter axis, even on a narrow split-screen or small modal.
+      camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(35 * Math.PI / 360) / Math.min(1, camera.aspect)));
       camera.updateProjectionMatrix();
     };
     handleResize();
@@ -220,6 +232,9 @@ export function PowerMoonCanvas({
 
     // Pointer interaction: drag to spin, tap to bounce
     const onPointerDown = (e: PointerEvent) => {
+      if (!e.isPrimary || e.button !== 0) return;
+      dragDistance = 0;
+      velX = velY = 0;
       isDragging = true;
       pointerMoved = false;
       lastX = e.clientX;
@@ -232,10 +247,11 @@ export function PowerMoonCanvas({
     };
 
     const onPointerMove = (e: PointerEvent) => {
-      if (!isDragging) return;
+      if (!isDragging || !e.isPrimary) return;
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
-      if (Math.abs(dx) + Math.abs(dy) > 4) {
+      dragDistance += Math.hypot(dx, dy);
+      if (dragDistance > 5) {
         pointerMoved = true;
       }
       lastX = e.clientX;
@@ -248,14 +264,15 @@ export function PowerMoonCanvas({
     };
 
     const onPointerUp = (e: PointerEvent) => {
-      if (!isDragging) return;
+      if (!isDragging || !e.isPrimary) return;
       isDragging = false;
       try {
         canvas.releasePointerCapture(e.pointerId);
       } catch {
         // ignore
       }
-      if (!pointerMoved) {
+      if (reducedMotion || e.type === 'pointercancel') velX = velY = 0;
+      if (!pointerMoved && e.type === 'pointerup') {
         triggerBurst();
       }
     };
@@ -265,24 +282,36 @@ export function PowerMoonCanvas({
     canvas.addEventListener('pointerup', onPointerUp);
     canvas.addEventListener('pointercancel', onPointerUp);
 
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const clock = new THREE.Clock();
+    let lastFrame = performance.now();
+    let elapsed = 0;
     let rafId = 0;
-
-    const animate = () => {
+    const animate = (now: number) => {
       rafId = window.requestAnimationFrame(animate);
-      const dt = Math.min(clock.getDelta(), 0.05);
-      const elapsed = clock.elapsedTime;
-
-      // Smooth idle spin + inertia damping
-      const idleSpin = reducedMotion ? 0 : celebrateRef.current ? 0.85 : 0.42;
-      if (!isDragging) {
-        rotY += idleSpin * dt + velY;
-        rotX += velX;
-        velY *= 0.93;
-        velX *= 0.9;
-        // Gently ease X tilt back to flattering upright angle
-        rotX += (0.08 - rotX) * 0.04;
+      const dt = Math.min(Math.max(0, now - lastFrame) / 1000, 0.05);
+      lastFrame = now;
+      if (!reducedMotion) elapsed += dt;
+      const kind = specRef.current.kind;
+      const triple = kind === 'multi';
+      const crystal = kind === 'ghost';
+      if (!isDragging && !reducedMotion) {
+        const frames = dt * 60;
+        rotY += velY * frames;
+        rotX = THREE.MathUtils.clamp(rotX + velX * frames, -0.75, 0.75);
+        velY *= Math.pow(0.91, frames);
+        velX *= Math.pow(0.87, frames);
+        rotX = THREE.MathUtils.damp(rotX, 0.08, 3.4, dt);
+        idleTime += dt;
+        // Linger face-on, pass through the thin edge quickly. A trio rocks
+        // gently instead so all three silhouettes remain visible at rest.
+        const speed = crystal ? 0.51 : celebrateRef.current ? 0.9 : 0.7;
+        const phase = idleTime * speed;
+        if (triple) {
+          const target = moonPose(specRef.current) + 0.12 * Math.sin(idleTime * 1.3);
+          const delta = target - rotY;
+          rotY += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-2.5 * dt));
+        } else {
+          rotY += speed * dt * (1 - 0.64 * Math.cos(phase * 2));
+        }
       }
 
       // Mario-style squash & stretch bounce on tap / color switch
@@ -292,7 +321,7 @@ export function PowerMoonCanvas({
       let bounceLift = 0;
       if (bounceTime >= 0) {
         bounceTime += dt;
-        const duration = 0.68;
+        const duration = triple ? 0.84 : 0.64;
         if (bounceTime < duration) {
           const p = bounceTime / duration;
           const damp = Math.exp(-5.2 * p);
@@ -300,13 +329,14 @@ export function PowerMoonCanvas({
           scaleY = 1 + 0.18 * damp * osc;
           scaleX = 1 - 0.1 * damp * osc;
           scaleZ = scaleX;
-          bounceLift = Math.sin(p * Math.PI) * 0.26 * (1 - p * 0.3);
+          bounceLift = Math.sin(p * Math.PI) * (compact ? 0.15 : 0.22) * (1 - p * 0.3);
         } else {
           bounceTime = -1;
         }
       }
 
-      const hoverY = reducedMotion ? 0 : Math.sin(elapsed * 1.9) * 0.11;
+      const hoverY = Math.sin(elapsed * (crystal ? 1.38 : 1.86)) * (compact ? 0.07 : 0.1);
+      pivot.rotation.z = Math.sin(elapsed * 1.55) * (triple ? 0.035 : 0.052);
       pivot.position.y = hoverY + bounceLift;
       pivot.rotation.y = rotY;
       pivot.rotation.x = rotX;
@@ -318,7 +348,7 @@ export function PowerMoonCanvas({
             mat.uniforms.uTime.value = elapsed;
           }
         }
-        const haloPulse = celebrateRef.current
+        const haloPulse = triple || celebrateRef.current
           ? 4.75 + Math.sin(elapsed * 3.2) * 0.35
           : 4.3 + Math.sin(elapsed * 1.8) * 0.18;
         currentRig.haloSprite.scale.set(haloPulse, haloPulse, 1);
@@ -330,13 +360,14 @@ export function PowerMoonCanvas({
         if (sp.burstLife > 0) {
           sp.burstLife -= dt;
           sp.sprite.position.addScaledVector(sp.burstVel, dt);
-          sp.burstVel.multiplyScalar(0.95);
+          sp.burstVel.multiplyScalar(Math.pow(0.955, dt * 60));
+          sp.burstVel.y -= dt * 1.3;
           const alpha = Math.max(0, Math.min(1, sp.burstLife * 1.25));
           sp.sprite.material.opacity = alpha;
           const sc = sp.baseScale * (0.7 + alpha * 0.9);
           sp.sprite.scale.set(sc, sc, 1);
         } else {
-          const speedBoost = celebrateRef.current ? 1.55 : 1.0;
+          const speedBoost = crystal ? 0.7 : triple ? 1.65 : celebrateRef.current ? 1.3 : 1.0;
           const angle = sp.baseAngle + elapsed * sp.speed * speedBoost;
           const rad = sp.radius * (celebrateRef.current ? 1.08 : 1.0);
           sp.sprite.position.set(
@@ -344,7 +375,8 @@ export function PowerMoonCanvas({
             sp.yOffset + Math.sin(elapsed * 1.6 + sp.phase) * sp.yAmp + hoverY * 0.5,
             Math.sin(angle) * rad * 0.55
           );
-          const twinkle = 0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(elapsed * 3.4 + sp.phase), 2);
+          const twinkle = 0.08 + 0.92 * Math.pow(0.5 + 0.5 * Math.sin(elapsed * (2.7 + sp.speed) + sp.phase), 4);
+          sp.sprite.material.rotation = sp.phase * 0.2 + elapsed * sp.speed;
           sp.sprite.material.opacity = (celebrateRef.current ? 0.95 : 0.72) * twinkle;
           const sc = sp.baseScale * (0.65 + 0.55 * twinkle);
           sp.sprite.scale.set(sc, sc, 1);
@@ -354,10 +386,21 @@ export function PowerMoonCanvas({
       renderer.render(scene, camera);
     };
 
-    animate();
+    // Suspend rendering when the stage leaves the viewport.
+    const visibility = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && !rafId) {
+        lastFrame = performance.now();
+        rafId = requestAnimationFrame(animate);
+      } else if (!entry.isIntersecting) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    });
+    visibility.observe(container);
 
     return () => {
       window.cancelAnimationFrame(rafId);
+      visibility.disconnect();
       ro.disconnect();
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
@@ -367,7 +410,6 @@ export function PowerMoonCanvas({
         currentRig.dispose();
       }
       sharedGeo.dispose();
-      envTexture.dispose();
       sparkleTex.dispose();
       sparkles.forEach((s) => s.sprite.material.dispose());
       renderer.dispose();

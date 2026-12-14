@@ -3,7 +3,7 @@ import { ALL_MOON_VARIANTS, type MoonVariantId } from './moons';
 import {
   addOdysseyLighting,
   buildOdysseyMoonRig,
-  createMoonEnvironment,
+  moonPose,
   createOdysseyMoonGeometry,
 } from './threeMoon';
 
@@ -17,9 +17,11 @@ export function getMoonThumbnails(): Record<MoonVariantId, string> | null {
   if (cachedThumbnails) return cachedThumbnails;
   if (typeof document === 'undefined') return null;
 
+  let renderer: THREE.WebGLRenderer | undefined;
+  let sharedGeo: THREE.BufferGeometry | undefined;
   try {
-    const size = 220;
-    const renderer = new THREE.WebGLRenderer({
+    const size = 192;
+    renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: true,
       preserveDrawingBuffer: true,
@@ -30,39 +32,42 @@ export function getMoonThumbnails(): Record<MoonVariantId, string> | null {
     renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.toneMappingExposure = 1.0;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    const envTexture = createMoonEnvironment(renderer);
     renderer.setClearColor(0x000000, 0);
 
     const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 30);
     camera.position.set(0, 0.04, 5.4);
     camera.lookAt(0, 0, 0);
 
-    const sharedGeo = createOdysseyMoonGeometry(96, 12);
+    sharedGeo = createOdysseyMoonGeometry(96, 12);
     const specs = ALL_MOON_VARIANTS;
     const result = {} as Record<MoonVariantId, string>;
 
     for (const spec of specs) {
       const scene = new THREE.Scene();
-      scene.environment = envTexture;
       addOdysseyLighting(scene, true);
 
       const rig = buildOdysseyMoonRig(spec, sharedGeo);
-      rig.root.rotation.y = spec.kind === 'star' ? -0.25 : -0.42;
-      rig.root.rotation.x = 0.1;
+      rig.root.rotation.y = moonPose(spec);
+      rig.root.rotation.x = 0.08;
+      rig.root.scale.multiplyScalar(spec.kind === 'multi' ? 1 : 1.09);
+      rig.haloSprite.material.opacity *= 0.22;
       scene.add(rig.haloSprite);
       scene.add(rig.root);
 
-      renderer.render(scene, camera);
-      result[spec.id] = renderer.domElement.toDataURL('image/png');
-      rig.dispose();
+      try {
+        renderer.render(scene, camera);
+        result[spec.id] = renderer.domElement.toDataURL('image/png');
+      } finally {
+        rig.dispose();
+      }
     }
 
-    sharedGeo.dispose();
-    envTexture.dispose();
-    renderer.dispose();
     cachedThumbnails = result;
     return cachedThumbnails;
   } catch {
     return null;
+  } finally {
+    sharedGeo?.dispose();
+    renderer?.dispose();
   }
 }

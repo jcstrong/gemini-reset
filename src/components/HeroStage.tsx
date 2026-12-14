@@ -128,6 +128,13 @@ export function HeroStage({
 
       {/* Centerpiece: Interactive 3D Super Mario Odyssey Power Moon */}
       <div className="relative my-1 flex w-full flex-col items-center">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 mx-auto h-[270px] max-w-[400px] sm:h-[340px] sm:max-w-[490px]"
+          style={{
+            background: `radial-gradient(ellipse closest-side, ${activeMoonSpec.glowHex}54, ${activeMoonSpec.baseHex}20 58%, transparent), radial-gradient(ellipse 24% 3% at 50% 93%, ${activeMoonSpec.accentHex}50, transparent)`,
+          }}
+        />
         <PowerMoonCanvas
           spec={activeMoonSpec}
           isDark={isDark}
@@ -137,11 +144,11 @@ export function HeroStage({
               ? t.hero.canvasAriaReset(activeMoonCopy.name)
               : t.hero.canvasAriaNoReset
           }
-          className="h-[250px] w-full max-w-[360px] sm:h-[315px] sm:max-w-[440px]"
+          className="h-[270px] w-full max-w-[400px] sm:h-[340px] sm:max-w-[490px]"
         />
 
         {/* Moon variant pill + tiny interaction cue */}
-        <div className="-mt-3 flex flex-wrap items-center justify-center gap-2">
+        <div className="relative -mt-3 flex flex-wrap items-center justify-center gap-2">
           <span
             className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold backdrop-blur-md border bg-white/75 text-slate-800 border-white/70 dark:bg-slate-900/55 dark:text-sky-100 dark:border-white/15"
           >

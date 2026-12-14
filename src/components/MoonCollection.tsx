@@ -96,7 +96,8 @@ export function MoonCollection({
                     <img
                       src={thumbnails[spec.id]}
                       alt={copy.name}
-                      className="h-12 w-12 object-contain transition-transform duration-300 group-hover:scale-115"
+                      className="aspect-square w-full max-w-14 object-contain motion-safe:transition-transform duration-300 motion-safe:group-hover:scale-110 motion-safe:group-hover:-rotate-6"
+                      style={{ filter: `drop-shadow(0 2px 2px #1323432b) drop-shadow(0 0 4px ${spec.baseHex}44)` }}
                     />
                     <span className="mt-0.5 w-full truncate text-center text-[10px] font-semibold text-slate-600 dark:text-sky-100/75">
                       {copy.kingdom}
@@ -134,7 +135,7 @@ export function MoonCollection({
                   <div className="relative flex h-16 w-16 shrink-0 items-center justify-center">
                     <div
                       aria-hidden="true"
-                      className="absolute inset-1 rounded-full opacity-35 blur-md transition-opacity duration-200 group-hover:opacity-65"
+                      className="absolute inset-1 rounded-full opacity-25 blur-md transition-opacity duration-200 group-hover:opacity-50"
                       style={{ backgroundColor: moon.baseHex }}
                     />
                     {thumb ? (

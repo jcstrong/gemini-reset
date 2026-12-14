@@ -70,13 +70,18 @@ export function MoonDetailModal({ item, locale, isDark, onClose }: MoonDetailMod
           <div className="flex flex-col items-center justify-center">
             {moon && moonCopy ? (
               <>
-                <PowerMoonCanvas
-                  spec={moon}
-                  isDark={isDark}
-                  compact
-                  ariaLabel={moonCopy.name}
-                  className="h-[195px] w-[195px]"
-                />
+                <div
+                  className="w-full max-w-[220px]"
+                  style={{ background: `radial-gradient(ellipse closest-side, ${moon.glowHex}66, ${moon.baseHex}18 72%, transparent)` }}
+                >
+                  <PowerMoonCanvas
+                    spec={moon}
+                    isDark={isDark}
+                    compact
+                    ariaLabel={moonCopy.name}
+                    className="aspect-square w-full"
+                  />
+                </div>
                 <span className="-mt-2 text-[11px] font-medium text-slate-500 dark:text-sky-200/60">
                   {t.modal.dragHint}
                 </span>

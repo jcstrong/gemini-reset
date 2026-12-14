@@ -36,7 +36,7 @@ export interface OdysseyMoonSpec {
   isGhost: boolean;
   /** 3D model: single moon, translucent collected moon, triple Multi Moon, or Power Star */
   kind: MoonKind;
-  /** PBR tuning (defaults: metalness 0.3, roughness 0.17, emissiveIntensity 0.28) */
+  /** Studio highlight tuning (defaults: metalness 0.3, roughness 0.17, emissiveIntensity 0.28) */
   metalness?: number;
   roughness?: number;
   emissiveIntensity?: number;
@@ -50,8 +50,8 @@ export const ODYSSEY_MOON_PALETTE: readonly OdysseyMoonSpec[] = [
   {
     id: 'yellow',
     order: 0,
-    baseHex: '#FFD524',
-    emissiveHex: '#FFAE00',
+    baseHex: '#FFE510',
+    emissiveHex: '#FFB000',
     glowHex: '#FFF08A',
     accentHex: '#E09600',
     tintHex: '#FFF8D1',
@@ -62,7 +62,7 @@ export const ODYSSEY_MOON_PALETTE: readonly OdysseyMoonSpec[] = [
   {
     id: 'green',
     order: 1,
-    baseHex: '#2BE368',
+    baseHex: '#45F054',
     emissiveHex: '#0FC44B',
     glowHex: '#8CFFB2',
     accentHex: '#0F9E42',
@@ -73,7 +73,7 @@ export const ODYSSEY_MOON_PALETTE: readonly OdysseyMoonSpec[] = [
   {
     id: 'pink',
     order: 2,
-    baseHex: '#FF5CB8',
+    baseHex: '#FF57AE',
     emissiveHex: '#E62E95',
     glowHex: '#FFADDD',
     accentHex: '#CC237E',
@@ -84,7 +84,7 @@ export const ODYSSEY_MOON_PALETTE: readonly OdysseyMoonSpec[] = [
   {
     id: 'blue',
     order: 3,
-    baseHex: '#2A8BFF',
+    baseHex: '#3284FF',
     emissiveHex: '#0F5CE6',
     glowHex: '#8CC6FF',
     accentHex: '#155ED6',
@@ -95,7 +95,7 @@ export const ODYSSEY_MOON_PALETTE: readonly OdysseyMoonSpec[] = [
   {
     id: 'bronze',
     order: 4,
-    baseHex: '#E08B3C',
+    baseHex: '#D98549',
     emissiveHex: '#B85D14',
     glowHex: '#FFCA8A',
     accentHex: '#A65310',
@@ -103,13 +103,13 @@ export const ODYSSEY_MOON_PALETTE: readonly OdysseyMoonSpec[] = [
     isGhost: false,
     kind: 'moon',
     metalness: 0.75,
-    roughness: 0.22,
+    roughness: 0.12,
     emissiveIntensity: 0.16,
   },
   {
     id: 'orange',
     order: 5,
-    baseHex: '#FF781F',
+    baseHex: '#FF8618',
     emissiveHex: '#E04D00',
     glowHex: '#FFBA7A',
     accentHex: '#CC4B00',
@@ -120,7 +120,7 @@ export const ODYSSEY_MOON_PALETTE: readonly OdysseyMoonSpec[] = [
   {
     id: 'purple',
     order: 6,
-    baseHex: '#A855FF',
+    baseHex: '#A461FF',
     emissiveHex: '#7A24E6',
     glowHex: '#DBB0FF',
     accentHex: '#7323CC',
@@ -131,7 +131,7 @@ export const ODYSSEY_MOON_PALETTE: readonly OdysseyMoonSpec[] = [
   {
     id: 'cyan',
     order: 7,
-    baseHex: '#22E4EC',
+    baseHex: '#23EDF3',
     emissiveHex: '#00B3C7',
     glowHex: '#96FAFF',
     accentHex: '#0799A8',
@@ -142,7 +142,7 @@ export const ODYSSEY_MOON_PALETTE: readonly OdysseyMoonSpec[] = [
   {
     id: 'red',
     order: 8,
-    baseHex: '#FF3D52',
+    baseHex: '#FF3746',
     emissiveHex: '#D9142B',
     glowHex: '#FF94A1',
     accentHex: '#C2182B',
@@ -153,7 +153,7 @@ export const ODYSSEY_MOON_PALETTE: readonly OdysseyMoonSpec[] = [
   {
     id: 'pale_gold',
     order: 9,
-    baseHex: '#FFF0A8',
+    baseHex: '#FFF1B4',
     emissiveHex: '#E5C963',
     glowHex: '#FFFCE0',
     accentHex: '#B89B32',
@@ -161,7 +161,7 @@ export const ODYSSEY_MOON_PALETTE: readonly OdysseyMoonSpec[] = [
     isGhost: false,
     kind: 'moon',
     metalness: 0.2,
-    roughness: 0.14,
+    roughness: 0.27,
     emissiveIntensity: 0.22,
   },
 ] as const;
@@ -172,10 +172,10 @@ export const ODYSSEY_MOON_PALETTE: readonly OdysseyMoonSpec[] = [
 export const GHOST_CRYSTAL_MOON: OdysseyMoonSpec = {
   id: 'ghost',
   order: -1,
-  baseHex: '#6FD4FF',
+  baseHex: '#67DFFF',
   emissiveHex: '#2C90FF',
   glowHex: '#C7F2FF',
-  accentHex: '#2B7AD6',
+  accentHex: '#2566CE',
   tintHex: '#E3F7FF',
   isGhost: true,
   kind: 'ghost',
@@ -187,15 +187,16 @@ export const GHOST_CRYSTAL_MOON: OdysseyMoonSpec = {
 export const MULTI_MOON: OdysseyMoonSpec = {
   id: 'multi',
   order: -2,
-  baseHex: '#FFD21F',
+  baseHex: '#FFDE13',
   emissiveHex: '#FFA800',
   glowHex: '#FFF3A0',
   accentHex: '#D98E00',
   tintHex: '#FFF8D1',
   isGhost: false,
   kind: 'multi',
-  metalness: 0.35,
-  emissiveIntensity: 0.4,
+  metalness: 0.48,
+  roughness: 0.13,
+  emissiveIntensity: 0.48,
 };
 
 /**
@@ -204,7 +205,7 @@ export const MULTI_MOON: OdysseyMoonSpec = {
 export const POWER_STAR: OdysseyMoonSpec = {
   id: 'star',
   order: -3,
-  baseHex: '#FFCC12',
+  baseHex: '#FFD519',
   emissiveHex: '#FF9D00',
   glowHex: '#FFF4A8',
   accentHex: '#D48A00',
