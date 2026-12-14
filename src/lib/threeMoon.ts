@@ -2,210 +2,63 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { OdysseyMoonSpec } from './moons';
 
-/* -------------------------------------------------------------------------- */
-/*  Power Moon silhouette                                                     */
-/*                                                                            */
-/*  The Odyssey Power Moon is a chunky crescent (two offset circles) whose     */
-/*  front and back faces are cut like a gem: two bevelled facets meeting in a  */
-/*  crisp ridge that runs along the spine from tip to tip, plus a thin rounded */
-/*  side wall. It has no face. The facets catch the environment differently,  */
-/*  which gives the moon its signature two-tone candy/gem glint while spinning.*/
-/* -------------------------------------------------------------------------- */
-
-const MOON_R = 1.3; // outer circle radius
-const INNER_C = new THREE.Vector2(0.74, 0.22); // inner (cut-out) circle centre
-const INNER_R = 1.1; // inner circle radius
-const RIDGE_RATIO = 0.29; // ridge height / local crescent width
-const WALL_HALF = 0.075; // half thickness of the side wall at the belly
-
-const INNER_D = INNER_C.length();
-const TIP_HALF_ANGLE = Math.acos((MOON_R * MOON_R - INNER_R * INNER_R + INNER_D * INNER_D) / (2 * INNER_D) / MOON_R);
-const INNER_THETA = Math.atan2(INNER_C.y, INNER_C.x);
-const MAX_WIDTH = MOON_R - (INNER_R - INNER_D);
-
-interface CrescentSection {
-  inner: THREE.Vector2;
-  outer: THREE.Vector2;
-  width: number;
-}
-
-/** s in [0,1] walks the crescent from one tip, through the belly, to the other tip. */
-function crescentSection(s: number): CrescentSection {
-  const alpha = INNER_THETA + TIP_HALF_ANGLE + s * (2 * Math.PI - 2 * TIP_HALF_ANGLE);
-  const ux = Math.cos(alpha);
-  const uy = Math.sin(alpha);
-  const ud = ux * INNER_C.x + uy * INNER_C.y;
-  const disc = ud * ud - INNER_D * INNER_D + INNER_R * INNER_R;
-  const tIn = Math.min(MOON_R, ud + Math.sqrt(Math.max(0, disc)));
-  return {
-    inner: new THREE.Vector2(ux * tIn, uy * tIn),
-    outer: new THREE.Vector2(ux * MOON_R, uy * MOON_R),
-    width: MOON_R - tIn,
-  };
-}
-
-type Grid = THREE.Vector3[][];
-
-/** Builds one smooth-shaded strip; flips winding so normals face `expected` at its centre. */
-function stripGeometry(grid: Grid, expected: THREE.Vector3): THREE.BufferGeometry {
-  const rows = grid.length;
-  const cols = grid[0].length;
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  for (let i = 0; i < rows; i++) {
-    for (let j = 0; j < cols; j++) {
-      const p = grid[i][j];
-      positions.push(p.x, p.y, p.z);
-      uvs.push(i / (rows - 1), j / (cols - 1));
-    }
-  }
-  const makeIndices = (flip: boolean) => {
-    const idx: number[] = [];
-    for (let i = 0; i < rows - 1; i++) {
-      for (let j = 0; j < cols - 1; j++) {
-        const a = i * cols + j;
-        const b = (i + 1) * cols + j;
-        const c = (i + 1) * cols + j + 1;
-        const d = i * cols + j + 1;
-        if (flip) idx.push(a, c, b, a, d, c);
-        else idx.push(a, b, c, a, c, d);
-      }
-    }
-    return idx;
-  };
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(makeIndices(false));
-  geo.computeVertexNormals();
-
-  const mid = Math.floor(rows / 2) * cols + Math.floor(cols / 2);
-  const n = new THREE.Vector3().fromBufferAttribute(geo.getAttribute('normal') as THREE.BufferAttribute, mid);
-  if (n.dot(expected) < 0) {
-    geo.setIndex(makeIndices(true));
-    geo.computeVertexNormals();
-  }
-  return geo;
-}
-
-function mergeStrips(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const positions: number[] = [];
-  const normals: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
-  let offset = 0;
-  for (const g of parts) {
-    const pos = g.getAttribute('position');
-    const nor = g.getAttribute('normal');
-    const uv = g.getAttribute('uv');
-    for (let k = 0; k < pos.count; k++) {
-      positions.push(pos.getX(k), pos.getY(k), pos.getZ(k));
-      normals.push(nor.getX(k), nor.getY(k), nor.getZ(k));
-      uvs.push(uv.getX(k), uv.getY(k));
-    }
-    const idx = g.getIndex();
-    if (idx) for (let k = 0; k < idx.count; k++) indices.push(idx.getX(k) + offset);
-    offset += pos.count;
-    g.dispose();
-  }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  out.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-  out.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  out.setIndex(indices);
-  return out;
-}
-
-/**
- * Generates the faceted Super Mario Odyssey Power Moon crescent.
- * (Second argument kept for API compatibility: number of samples across each facet.)
- */
+/** Sweep a rounded diamond between two arcs. The shared end vertices close
+ * the horns without a flat cap or a stack of zero-area triangles. */
 export function createOdysseyMoonGeometry(arcSegments = 120, facetSegments = 12): THREE.BufferGeometry {
-  const across = Math.max(4, Math.round(facetSegments / 3));
-  const wallRows = 6;
-
-  const frontIn: Grid = [];
-  const frontOut: Grid = [];
-  const backIn: Grid = [];
-  const backOut: Grid = [];
-  const wallIn: Grid = [];
-  const wallOut: Grid = [];
-
-  for (let i = 0; i <= arcSegments; i++) {
-    const s = (1 - Math.cos((i / arcSegments) * Math.PI)) / 2; // cluster at tips
-    const { inner, outer, width } = crescentSection(s);
-    const wn = width / MAX_WIDTH;
-    const wall = WALL_HALF * Math.sqrt(wn);
-    const ridge = RIDGE_RATIO * width;
-    const radial = new THREE.Vector2().subVectors(outer, inner);
-
-    const at = (t: number, z: number) =>
-      new THREE.Vector3(inner.x + radial.x * t, inner.y + radial.y * t, z);
-    const facetZ = (sFacet: number) => wall + ridge * (0.8 * sFacet + 0.2 * Math.sin((sFacet * Math.PI) / 2));
-
-    const fi: THREE.Vector3[] = [];
-    const fo: THREE.Vector3[] = [];
-    const bi: THREE.Vector3[] = [];
-    const bo: THREE.Vector3[] = [];
-    for (let j = 0; j <= across; j++) {
-      const f = j / across; // 0 at wall, 1 at ridge
-      const zi = facetZ(f);
-      fi.push(at(0.5 * f, zi));
-      bi.push(at(0.5 * f, -zi));
-      fo.push(at(1 - 0.5 * f, zi));
-      bo.push(at(1 - 0.5 * f, -zi));
+  const rows = Math.max(12, Math.round(arcSegments));
+  const cols = 4 * Math.max(5, Math.round(facetSegments * 0.75));
+  const outer = 1.30, inner = 1.03, offset = 0.81;
+  const xTip = (outer ** 2 - inner ** 2 + offset ** 2) / (2 * offset);
+  const outerArc = Math.acos(-xTip / outer);
+  const innerArc = Math.acos((offset - xTip) / inner);
+  const vertices: number[] = [], indices: number[] = [];
+  const ring = (i: number, j: number) => 1 + (i - 1) * cols + j % cols;
+  const end = ring(rows, 0);
+  for (let i = 0; i <= rows; i++) {
+    const t = 2 * i / rows - 1;
+    const ax = -outer * Math.cos(t * outerArc), ay = outer * Math.sin(t * outerArc);
+    const bx = offset - inner * Math.cos(t * innerArc), by = inner * Math.sin(t * innerArc);
+    if (!i || i === rows) {
+      vertices.push(ax, ay, 0);
+      continue;
     }
-    frontIn.push(fi);
-    frontOut.push(fo);
-    backIn.push(bi);
-    backOut.push(bo);
-
-    // Slightly bulging, rounded side walls
-    const dir = radial.lengthSq() > 1e-12 ? radial.clone().normalize() : new THREE.Vector2(outer.x, outer.y).normalize();
-    const wi: THREE.Vector3[] = [];
-    const wo: THREE.Vector3[] = [];
-    for (let q = 0; q <= wallRows; q++) {
-      const v = q / wallRows;
-      const z = -wall + 2 * wall * v;
-      const bulge = wall * 0.4 * Math.sin(v * Math.PI);
-      wi.push(new THREE.Vector3(inner.x - dir.x * bulge, inner.y - dir.y * bulge, z));
-      wo.push(new THREE.Vector3(outer.x + dir.x * bulge, outer.y + dir.y * bulge, z));
+    const depth = 0.395 * Math.pow(1 - t * t, 0.86);
+    for (let j = 0; j < cols; j++) {
+      const angle = 2 * Math.PI * j / cols;
+      const u = Math.cos(angle), v = Math.sin(angle);
+      // A broad polished shoulder and a tighter highlight on the central spine.
+      const f = 0.5 + 0.5 * u * (0.66 + 0.34 * Math.abs(u));
+      const z = depth * v * (0.55 + 0.45 * Math.abs(v));
+      vertices.push(ax + f * (bx - ax), ay + f * (by - ay), z);
+      const a = ring(i, j), b = ring(i, j + 1);
+      if (i === 1) indices.push(0, a, b);
+      if (i === rows - 1) indices.push(a, end, b);
+      else indices.push(a, a + cols, b, b, a + cols, b + cols);
     }
-    wallIn.push(wi);
-    wallOut.push(wo);
   }
-
-  const midS = crescentSection(0.5);
-  const toOuter = new THREE.Vector3(midS.outer.x - midS.inner.x, midS.outer.y - midS.inner.y, 0).normalize();
-  const geo = mergeStrips([
-    stripGeometry(frontIn, new THREE.Vector3(0, 0, 1)),
-    stripGeometry(frontOut, new THREE.Vector3(0, 0, 1)),
-    stripGeometry(backIn, new THREE.Vector3(0, 0, -1)),
-    stripGeometry(backOut, new THREE.Vector3(0, 0, -1)),
-    stripGeometry(wallIn, toOuter.clone().negate()),
-    stripGeometry(wallOut, toOuter),
-  ]);
-
-  // Centre the visual mass so the moon spins around its own middle
-  geo.computeBoundingBox();
-  const center = new THREE.Vector3();
-  geo.boundingBox!.getCenter(center);
-  geo.translate(-center.x, -center.y, 0);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  geo.setIndex(indices);
+  geo.rotateZ(0.31);
+  geo.center();
+  geo.computeVertexNormals();
   geo.computeBoundingSphere();
   return geo;
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Power Star (Mushroom Kingdom)                                             */
-/* -------------------------------------------------------------------------- */
+const STAR_DEPTH = 0.43;
 
-const STAR_OUT = 1.28;
-const STAR_IN = 0.7;
-const STAR_DEPTH = 0.46;
-
+// Blend adjacent straight flanks near each corner, not a five-lobed flower.
 function starRadius(theta: number): number {
-  const k = (1 + Math.cos(5 * (theta - Math.PI / 2))) / 2;
-  return STAR_IN + (STAR_OUT - STAR_IN) * Math.pow(k, 0.95);
+  const step = Math.PI / 5;
+  const flank = (angle: number) => {
+    const a = Math.abs(Math.atan2(Math.sin(5 * angle), Math.cos(5 * angle))) / 5;
+    return Math.sin(step) / (Math.sin(step - a) / 1.465 + Math.sin(a) / 0.69);
+  };
+  const a = theta - Math.PI / 2;
+  let sum = 0;
+  for (let i = -5; i <= 5; i++) sum += (6 - Math.abs(i)) * flank(a + i * 0.033);
+  return sum / 36;
 }
 
 /** Puffy, rounded classic Power Star body (single smooth closed surface). */
@@ -214,7 +67,7 @@ export function createPowerStarGeometry(around = 180, lat = 40): THREE.BufferGeo
   const indices: number[] = [];
   for (let v = 1; v < lat; v++) {
     const phi = (v / lat) * Math.PI;
-    const k = Math.sin(phi);
+    const k = Math.pow(Math.sin(phi), 0.78);
     const z = STAR_DEPTH * Math.cos(phi);
     for (let j = 0; j < around; j++) {
       const th = (j / around) * Math.PI * 2;
@@ -264,18 +117,18 @@ export function createPowerStarGeometry(around = 180, lat = 40): THREE.BufferGeo
 function starSurfaceZ(x: number, y: number): number {
   const th = Math.atan2(y, x);
   const k = Math.min(0.999, Math.hypot(x, y) / starRadius(th));
-  return STAR_DEPTH * Math.sqrt(1 - k * k);
+  return STAR_DEPTH * Math.sqrt(1 - Math.pow(k, 2 / 0.78));
 }
 
 function createStarEyes(): THREE.Group {
   const group = new THREE.Group();
-  const eyeGeo = new THREE.CapsuleGeometry(0.07, 0.17, 10, 18);
-  eyeGeo.scale(0.85, 1, 0.42);
+  const eyeGeo = new THREE.CapsuleGeometry(0.085, 0.23, 10, 18);
+  eyeGeo.scale(0.83, 1, 0.65);
   const eyeMat = new THREE.MeshPhysicalMaterial({
-    color: '#111522',
-    roughness: 0.08,
-    clearcoat: 1,
-    clearcoatRoughness: 0.03,
+    color: '#050516',
+    roughness: 0.28,
+    envMapIntensity: 0.14,
+    specularIntensity: 0.22,
   });
   for (const side of [1, -1]) {
     for (const dx of [-0.17, 0.17]) {
@@ -451,32 +304,65 @@ function createGhostCrystalMaterial(side: THREE.Side, alphaScale: number): THREE
         float spec1 = pow(max(dot(N, normalize(L1 + V)), 0.0), 60.0);
         float spec2 = pow(max(dot(N, normalize(L2 + V)), 0.0), 24.0) * 0.4;
 
-        float band = 0.5 + 0.5 * sin(vLocalPos.x * 2.6 + vLocalPos.y * 1.6 - uTime * 1.8);
-        float shimmer = smoothstep(0.82, 1.0, band) * 0.35;
-
-        vec3 body = mix(uDeepColor, uBaseColor, 0.4 + 0.5 * ndotv);
+        vec3 R = reflect(-V, N);
+        float sweep = vLocalPos.x * 1.8 + vLocalPos.y * 1.1 + R.y * 0.55 - uTime * 0.85;
+        float glint = smoothstep(0.96, 1.0, cos(sweep * 2.0));
+        float plane = smoothstep(0.18, 0.24, R.y - R.x * 0.4);
+        vec3 body = mix(uDeepColor, uBaseColor, 0.28 + 0.34 * plane + 0.28 * ndotv);
         vec3 color = mix(body, uRimColor, fresnel);
-        color += uRimColor * shimmer + vec3(1.0) * (spec1 * 1.2 + spec2);
-
-        float alpha = clamp((0.2 + fresnel * 0.75 + spec1 * 0.6 + shimmer * 0.5) * uAlphaScale, 0.05, 0.95);
-        gl_FragColor = vec4(color, alpha);
+        color += uRimColor * glint * 0.45 + vec3(spec1 + spec2);
+        float alpha = (0.23 + 0.16 * plane + fresnel * 0.64 + spec1 * 0.7 + glint * 0.18) * uAlphaScale;
+        gl_FragColor = vec4(color, min(0.96, alpha));
+        #include <colorspace_fragment>
       }
     `,
   });
 }
 
-function createMoonBodyMaterial(spec: OdysseyMoonSpec): THREE.MeshPhysicalMaterial {
-  return new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color(spec.baseHex),
-    emissive: new THREE.Color(spec.emissiveHex),
-    emissiveIntensity: spec.emissiveIntensity ?? 0.28,
-    metalness: spec.metalness ?? 0.3,
-    roughness: spec.roughness ?? 0.17,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.05,
-    envMapIntensity: 1.35,
-    specularIntensity: 1.0,
-    specularColor: new THREE.Color('#ffffff'),
+/** Palette colours are linear until the final display transform. Use studio
+ * reflections in view space so small thumbnails keep the same contrast. */
+function createMoonBodyMaterial(spec: OdysseyMoonSpec, intensity: number): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      base: { value: new THREE.Color(spec.baseHex) },
+      shade: { value: new THREE.Color(spec.accentHex) },
+      glow: { value: new THREE.Color(spec.glowHex) },
+      metal: { value: spec.metalness ?? 0.3 },
+      gloss: { value: 20 / (spec.roughness ?? 0.17) },
+      strength: { value: intensity },
+      uTime: { value: 0 },
+    },
+    vertexShader: `
+      varying vec3 n, eye;
+      void main() {
+        vec4 p = modelViewMatrix * vec4(position, 1.0);
+        n = normalMatrix * normal;
+        eye = -p.xyz;
+        gl_Position = projectionMatrix * p;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 base, shade, glow;
+      uniform float metal, gloss, strength, uTime;
+      varying vec3 n, eye;
+      void main() {
+        vec3 N = normalize(n), V = normalize(eye), R = reflect(-V, N);
+        float facing = clamp(dot(N, V), 0.0, 1.0);
+        float key = dot(N, normalize(vec3(-0.58, 0.76, 0.52)));
+        float light = smoothstep(-0.55, 0.74, key);
+        vec3 c = mix(shade * (0.74 - metal * 0.26), base, light);
+        c = mix(c, glow, 0.32 * smoothstep(0.48, 1.0, key));
+        float band = R.y - R.x * 0.28;
+        float strip = smoothstep(0.44, 0.49, band) * (1.0 - smoothstep(0.49, 0.86, band));
+        float spot = max(0.0, dot(R, normalize(vec3(-0.58, 0.64, 0.52))));
+        float rim = pow(1.0 - facing, 2.5);
+        c += glow * (strip * (0.14 + metal * 0.24) + 0.13 * pow(spot, 9.0));
+        c += vec3(0.95) * pow(spot, gloss * 0.45);
+        c += (glow + 0.25) * rim * strength * (1.0 + 0.08 * sin(uTime * 2.4));
+        gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+      }
+    `,
   });
 }
 
@@ -512,15 +398,10 @@ export function buildOdysseyMoonRig(spec: OdysseyMoonSpec, sharedGeometry?: THRE
   };
 
   const addSolid = (parent: THREE.Object3D, geometry: THREE.BufferGeometry, rimIntensity = 0.55) => {
-    const body = new THREE.Mesh(geometry, createMoonBodyMaterial(spec));
-    parent.add(body);
-    materials.push(body.material);
-    const rimMat = createFresnelRimMaterial(spec.glowHex, rimIntensity, 2.6);
-    const rim = new THREE.Mesh(geometry, rimMat);
-    rim.scale.setScalar(1.01);
-    parent.add(rim);
-    materials.push(rimMat);
-    shaderMaterials.push(rimMat);
+    const material = createMoonBodyMaterial(spec, rimIntensity);
+    parent.add(new THREE.Mesh(geometry, material));
+    materials.push(material);
+    shaderMaterials.push(material);
   };
 
   const kind = spec.kind;
@@ -541,12 +422,12 @@ export function buildOdysseyMoonRig(spec: OdysseyMoonSpec, sharedGeometry?: THRE
       shaderMaterials.push(m);
     }
   } else if (kind === 'multi') {
-    // Three moons stacked front-to-back, each peeking out of the previous one's crescent
+    // Fan the horns apart. Keep the front moon proud of both rear shells.
     const geometry = getMoonGeometry();
     const layout = [
-      { x: 0.62, y: 0.16, z: -0.36, s: 0.7, rz: -0.12 },
-      { x: 0.1, y: 0.06, z: -0.1, s: 0.78, rz: -0.06 },
-      { x: -0.42, y: -0.04, z: 0.18, s: 0.88, rz: 0 },
+      { x: 0.61, y: 0.23, z: -0.46, s: 0.72, rz: -0.31 },
+      { x: 0.03, y: 0.08, z: 0, s: 0.82, rz: -0.06 },
+      { x: -0.57, y: -0.12, z: 0.52, s: 0.89, rz: 0.17 },
     ];
     for (const l of layout) {
       const g = new THREE.Group();
@@ -587,6 +468,7 @@ export function buildOdysseyMoonRig(spec: OdysseyMoonSpec, sharedGeometry?: THRE
   const haloSprite = new THREE.Sprite(haloMat);
   haloSprite.scale.set(4.4, 4.4, 1);
   haloSprite.position.set(0, 0, -1.1);
+  haloSprite.renderOrder = -1;
 
   const dispose = () => {
     for (const g of ownedGeometries) g.dispose();
