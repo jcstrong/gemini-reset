@@ -32,7 +32,9 @@ export function TopHud({
             className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 shadow-inner"
           >
             <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 text-amber-950 fill-current">
-              <path d="M14.5 3.5a8.5 8.5 0 1 0 6.08 14.43A7 7 0 0 1 14.5 3.5Z" />
+              <path d="M9.6 4.4C15.4 2.7 21.1 6.9 21.3 13.1C21.5 18.8 16.7 22.8 11 22.1C7.9 21.7 5.5 19.7 4.3 17C8.2 17.9 11.8 15 12 11C12.2 8.2 11 5.9 9.6 4.4Z" />
+              <circle cx="8.7" cy="4.2" r="1.9" />
+              <circle cx="3.9" cy="16.3" r="1.9" />
             </svg>
           </span>
           <span className="font-display text-sm sm:text-base font-bold tracking-tight">

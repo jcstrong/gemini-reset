@@ -6,6 +6,7 @@ import {
   buildOdysseyMoonRig,
   moonPose,
   createOdysseyMoonGeometry,
+  createBokehOrbTexture,
   createSparkleTexture,
   type BuiltMoonRig,
 } from '@/src/lib/threeMoon';
@@ -109,22 +110,32 @@ export function PowerMoonCanvas({
       }
     };
 
-    const sharedGeo = createOdysseyMoonGeometry(compact ? 100 : 140, compact ? 12 : 15);
+    const sharedGeo = createOdysseyMoonGeometry(compact ? 104 : 136, compact ? 24 : 32);
     const pivot = new THREE.Group();
     scene.add(pivot);
 
     let currentRig: BuiltMoonRig | null = null;
 
-    // Sparkle system
+    // Odyssey floating rainbow bokeh orbs + 4-point starburst sparkles
     const sparkleTex = createSparkleTexture();
-    const sparkleCount = compact ? 14 : 26;
+    const bokehTex = createBokehOrbTexture();
+    const rainbowMotePalette = [
+      '#FFF36B',
+      '#68F5FF',
+      '#FF6BE8',
+      '#6EFF8A',
+      '#FF945E',
+      '#FFFFFF',
+    ].map((hex) => new THREE.Color(hex));
+    const sparkleCount = compact ? 16 : 28;
     const sparkles: SparkleItem[] = [];
     const sparkleGroup = new THREE.Group();
     scene.add(sparkleGroup);
 
     for (let i = 0; i < sparkleCount; i++) {
+      const isBokeh = i % 5 !== 0;
       const mat = new THREE.SpriteMaterial({
-        map: sparkleTex,
+        map: isBokeh ? bokehTex : sparkleTex,
         color: new THREE.Color('#ffffff'),
         transparent: true,
         opacity: 0.85,
@@ -132,16 +143,18 @@ export function PowerMoonCanvas({
         depthWrite: false,
       });
       const sprite = new THREE.Sprite(mat);
-      const baseScale = (compact ? 0.14 : 0.18) + Math.random() * 0.16;
+      const baseScale = isBokeh
+        ? (compact ? 0.14 : 0.19) + Math.random() * 0.22
+        : (compact ? 0.14 : 0.18) + Math.random() * 0.15;
       sprite.scale.set(baseScale, baseScale, 1);
       sparkleGroup.add(sprite);
 
       sparkles.push({
         sprite,
         baseAngle: (i / sparkleCount) * Math.PI * 2 + Math.random() * 0.4,
-        radius: 1.15 + Math.random() * 0.77,
-        speed: (0.28 + Math.random() * 0.36) * (i % 2 === 0 ? 1 : -1),
-        yOffset: (Math.random() - 0.5) * 2.44,
+        radius: 1.18 + Math.random() * 0.82,
+        speed: (0.24 + Math.random() * 0.34) * (i % 2 === 0 ? 1 : -1),
+        yOffset: (Math.random() - 0.5) * 2.4,
         yAmp: 0.18 + Math.random() * 0.28,
         phase: Math.random() * Math.PI * 2,
         baseScale,
@@ -154,7 +167,13 @@ export function PowerMoonCanvas({
       const c1 = new THREE.Color(s.isGhost ? '#D6F6FF' : s.glowHex);
       const c2 = new THREE.Color('#ffffff');
       sparkles.forEach((item, idx) => {
-        item.sprite.material.color.copy(idx % 3 === 0 ? c2 : c1);
+        if (s.isGhost) {
+          item.sprite.material.color.copy(idx % 3 === 0 ? c2 : c1);
+        } else if (idx % 5 === 0) {
+          item.sprite.material.color.copy(c2);
+        } else {
+          item.sprite.material.color.copy(rainbowMotePalette[idx % rainbowMotePalette.length]);
+        }
       });
     };
 
@@ -195,20 +214,31 @@ export function PowerMoonCanvas({
     const rebuildMoon = (nextSpec: OdysseyMoonSpec, dark: boolean) => {
       setupLights(dark);
       canvas.style.filter = 'drop-shadow(0 3px 4px ' + (dark ? '#02082466' : '#23305d33') + ') ' +
-        'drop-shadow(0 0 ' + (compact ? 5 : 9) + 'px ' + nextSpec.baseHex + (dark ? '66' : '42') + ')';
+        'drop-shadow(0 0 ' + (compact ? 6 : 10) + 'px ' + nextSpec.baseHex + (dark ? '66' : '42') + ')';
+      if (currentRig?.raysSprite) {
+        currentRig.raysSprite.material.opacity = dark ? 0.36 : 0.18;
+      }
       if (activeId === nextSpec.id) return;
       const switching = activeId !== undefined;
       activeId = nextSpec.id;
       rotY = moonPose(nextSpec);
-      rotX = 0.08;
+      rotX = 0.06;
       velY = velX = idleTime = 0;
       if (currentRig) {
         pivot.remove(currentRig.root);
         scene.remove(currentRig.haloSprite);
+        if (currentRig.raysSprite) scene.remove(currentRig.raysSprite);
         currentRig.dispose();
       }
-      currentRig = buildOdysseyMoonRig(nextSpec, sharedGeo);
+      currentRig = buildOdysseyMoonRig(nextSpec, sharedGeo, {
+        prismaticAura: true,
+        auraOpacity: dark ? 0.72 : 0.52,
+      });
       scene.add(currentRig.haloSprite);
+      if (currentRig.raysSprite) {
+        currentRig.raysSprite.material.opacity = dark ? 0.36 : 0.18;
+        scene.add(currentRig.raysSprite);
+      }
       pivot.add(currentRig.root);
       updateSparkleColors(nextSpec);
       if (switching) triggerBurst();
@@ -348,11 +378,21 @@ export function PowerMoonCanvas({
             mat.uniforms.uTime.value = elapsed;
           }
         }
+        if (currentRig.crownGroup) {
+          currentRig.crownGroup.position.y = 1.12 + Math.sin(elapsed * 2.4) * 0.055;
+          currentRig.crownGroup.rotation.y = elapsed * 0.65;
+        }
         const haloPulse = triple || celebrateRef.current
-          ? 4.75 + Math.sin(elapsed * 3.2) * 0.35
-          : 4.3 + Math.sin(elapsed * 1.8) * 0.18;
+          ? 4.65 + Math.sin(elapsed * 3.2) * 0.32
+          : 4.2 + Math.sin(elapsed * 1.8) * 0.18;
         currentRig.haloSprite.scale.set(haloPulse, haloPulse, 1);
         currentRig.haloSprite.position.y = pivot.position.y;
+        if (currentRig.raysSprite) {
+          currentRig.raysSprite.material.rotation = elapsed * 0.14;
+          currentRig.raysSprite.position.y = pivot.position.y;
+          const raysScale = haloPulse * 1.04;
+          currentRig.raysSprite.scale.set(raysScale, raysScale, 1);
+        }
       }
 
       // Animate floating Nintendo sparkles
@@ -407,10 +447,12 @@ export function PowerMoonCanvas({
       canvas.removeEventListener('pointerup', onPointerUp);
       canvas.removeEventListener('pointercancel', onPointerUp);
       if (currentRig) {
+        if (currentRig.raysSprite) scene.remove(currentRig.raysSprite);
         currentRig.dispose();
       }
       sharedGeo.dispose();
       sparkleTex.dispose();
+      bokehTex.dispose();
       sparkles.forEach((s) => s.sprite.material.dispose());
       renderer.dispose();
       if (canvas.parentNode === container) {
@@ -445,19 +487,29 @@ export function PowerMoonCanvas({
       >
         <svg viewBox="0 0 200 200" className="w-56 h-56 drop-shadow-2xl animate-float-slow">
           <defs>
-            <radialGradient id={`fallback-${spec.id}`} cx="35%" cy="30%" r="70%">
+            <radialGradient id={`fallback-${spec.id}`} cx="62%" cy="34%" r="72%">
               <stop offset="0%" stopColor={spec.tintHex} />
               <stop offset="55%" stopColor={spec.baseHex} />
               <stop offset="100%" stopColor={spec.accentHex} />
             </radialGradient>
+            <linearGradient id={`fallback-eye-${spec.id}`} x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#FFFFFF" />
+              <stop offset="28%" stopColor="#1E2D4A" />
+              <stop offset="72%" stopColor="#1B56E8" />
+              <stop offset="100%" stopColor="#0E2866" />
+            </linearGradient>
           </defs>
           <path
-            d="M126 32C82 32 46 68 46 112C46 156 82 192 126 192C146 192 164 184 178 171C140 176 105 147 105 110C105 73 136 44 174 48C160 38 144 32 126 32Z"
+            d="M78 36C125 22 174 56 176 108C178 156 138 190 90 184C64 181 44 164 34 142C66 150 96 126 98 92C100 68 90 48 78 36Z"
             fill={`url(#fallback-${spec.id})`}
-            fillOpacity={spec.isGhost ? 0.55 : 0.96}
+            fillOpacity={spec.isGhost ? 0.55 : 0.98}
             stroke={spec.glowHex}
             strokeWidth="3"
           />
+          <circle cx="71" cy="34" r="14" fill={`url(#fallback-${spec.id})`} fillOpacity={spec.isGhost ? 0.55 : 0.98} />
+          <circle cx="31" cy="136" r="14" fill={`url(#fallback-${spec.id})`} fillOpacity={spec.isGhost ? 0.55 : 0.98} />
+          <rect x="102" y="92" width="12" height="36" rx="6" fill={`url(#fallback-eye-${spec.id})`} fillOpacity={spec.isGhost ? 0.65 : 1} />
+          <rect x="128" y="93" width="12" height="36" rx="6" fill={`url(#fallback-eye-${spec.id})`} fillOpacity={spec.isGhost ? 0.65 : 1} />
         </svg>
       </div>
     );
