@@ -9,37 +9,15 @@ import {
   type DecoratedResetEvent,
   type OdysseyMoonSpec,
 } from '@/src/lib/moons';
+import {
+  createVoteSyncController,
+  POLL_INTERVAL_MS,
+  type VoteSyncController,
+} from '@/src/lib/votes';
 import type { ComputedStats } from '@/src/lib/types';
 
 /** Preview cycles the 10 Kingdom colors, then the Multi Moon and the Power Star */
 const PREVIEW_VARIANTS = ALL_MOON_VARIANTS.filter((m) => m.kind !== 'ghost');
-// The vote total is shared by every browser via the /api/votes Pages Function
-// (functions/api/votes.ts, backed by D1). localStorage only caches the best
-// known total for first paint, and keeps counting locally when the API is
-// unreachable — the behaviour the site had before the global counter existed.
-const WANT_RESET_CACHE_KEY = 'gemini-reset-want-votes';
-const VOTES_API_URL = '/api/votes';
-
-function readCachedVotes(): number {
-  try {
-    const raw = localStorage.getItem(WANT_RESET_CACHE_KEY);
-    if (raw) {
-      const parsed = Number.parseInt(raw, 10);
-      if (Number.isFinite(parsed) && parsed >= 0) return parsed;
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return 0;
-}
-
-function cacheVotes(count: number): void {
-  try {
-    localStorage.setItem(WANT_RESET_CACHE_KEY, String(count));
-  } catch {
-    // ignore storage errors
-  }
-}
 
 interface HeroStageProps {
   stats: ComputedStats;
@@ -64,40 +42,52 @@ export function HeroStage({
 
   // Interactive "I want reset" voter counter — global, shared across browsers.
   // null means "not synced yet and nothing cached"; rendered as an ellipsis.
-  const [voteCount, setVoteCount] = useState<number | null>(() => {
-    const cached = readCachedVotes();
-    return cached > 0 ? cached : null;
-  });
+  const [voteCount, setVoteCount] = useState<number | null>(null);
   const [votePops, setVotePops] = useState<
     Array<{ id: number; offsetX: number; rotate: number }>
   >([]);
   const [voteRingId, setVoteRingId] = useState<number>(0);
   const nextPopIdRef = useRef(1);
-  // Serializes vote POSTs so concurrent clicks resolve in order and an
-  // out-of-order response can never regress the displayed total.
-  const voteChainRef = useRef<Promise<void>>(Promise.resolve());
+  const voteControllerRef = useRef<VoteSyncController | null>(null);
 
-  // Sync the global total on load. The localStorage cache answers instantly;
-  // the server is authoritative and overwrites it when it responds.
+  // Sync the global total on load, on tab focus, and periodically while visible.
+  // Flush any buffered clicks via sendBeacon/keepalive on pagehide or tab hide.
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const res = await fetch(VOTES_API_URL);
-        if (!res.ok) throw new Error(`votes API ${res.status}`);
-        const data = (await res.json()) as { count?: unknown };
-        const count = typeof data.count === 'number' && data.count >= 0 ? data.count : null;
-        if (cancelled || count === null) return;
-        setVoteCount((prev) => (prev === null ? count : Math.max(prev, count)));
-        cacheVotes(count);
-      } catch {
-        // API unreachable (dev server without wrangler, or the D1 binding not
-        // configured yet): fall back to the cached per-browser count.
-        if (!cancelled) setVoteCount((prev) => prev ?? readCachedVotes());
+    const controller = createVoteSyncController({
+      onChange: (count) => setVoteCount(count),
+    });
+    voteControllerRef.current = controller;
+    setVoteCount(controller.getDisplayCount());
+    void controller.syncFromServer();
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        controller.flushBeacon();
+      } else if (document.visibilityState === 'visible') {
+        void controller.syncFromServer();
       }
-    })();
+    };
+
+    const handlePageHide = () => {
+      controller.flushBeacon();
+    };
+
+    const pollId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void controller.syncFromServer();
+      }
+    }, POLL_INTERVAL_MS);
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pagehide', handlePageHide);
+
     return () => {
-      cancelled = true;
+      window.clearInterval(pollId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', handlePageHide);
+      controller.flushBeacon();
+      controller.dispose();
+      voteControllerRef.current = null;
     };
   }, []);
 
@@ -139,32 +129,12 @@ export function HeroStage({
   };
 
   const handleWantResetVote = () => {
-    // Optimistic: the badge bumps immediately, then the server's authoritative
-    // total replaces it.
-    setVoteCount((prev) => (prev ?? 0) + 1);
     const id = nextPopIdRef.current++;
     const offsetX = Math.round((Math.random() - 0.5) * 64);
     const rotate = Math.round((Math.random() - 0.5) * 20);
     setVotePops((prev) => [...prev.slice(-11), { id, offsetX, rotate }]);
     setVoteRingId(id);
-
-    // Count on the shared server (+1 from every browser). If the API is
-    // unreachable the optimistic count stays on screen and the cache keeps
-    // advancing, so the per-browser fallback behaviour is preserved.
-    voteChainRef.current = voteChainRef.current.then(async () => {
-      try {
-        const res = await fetch(VOTES_API_URL, { method: 'POST' });
-        if (!res.ok) throw new Error(`votes API ${res.status}`);
-        const data = (await res.json()) as { count?: unknown };
-        const count = typeof data.count === 'number' && data.count > 0 ? data.count : null;
-        if (count !== null) {
-          setVoteCount((prev) => (prev === null ? count : Math.max(prev, count)));
-          cacheVotes(count);
-        }
-      } catch {
-        cacheVotes(readCachedVotes() + 1);
-      }
-    });
+    voteControllerRef.current?.recordClick();
   };
 
   const todayResetEvent = stats.todayResets[stats.todayResets.length - 1] ?? stats.lastReset;
