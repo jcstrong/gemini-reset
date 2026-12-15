@@ -26,23 +26,33 @@
 
 ## 开发
 
-Node 20+（实测 Node 26 / npm 11）。
+Node 20+（本地实测 Node 26 / npm 11，CI 用 Node 24）。
 
 ```bash
 npm install
 npm run dev        # http://localhost:3000
-npm test           # 统计函数单测
+npm test           # 单测：统计、数据校验、月亮分配
 npm run lint       # tsc --noEmit
-npm run build      # 产物在 dist/
+npm run build      # 产物在 dist/；postbuild 会自动移除 dist/refpic（见 scripts/prune-refpic.mjs）
 ```
+
+## 部署
+
+推送到 `main` 就会自动上线：`.github/workflows/deploy.yml` 依次做类型检查、单测、构建，再用 `wrangler pages deploy` 上传到 Cloudflare Pages 项目 `gemini-reset`（https://gemini-reset.is-an.ai 与 https://gemini-reset.pages.dev），最后核对线上 HTML 引用的是本次构建的脚本。也可以在 Actions 页手动触发。
+
+这个 Pages 项目是 Direct Upload 类型，Cloudflare 那边没有连 GitHub，所以自动部署靠这条 workflow。仓库需要在 Settings → Secrets and variables → Actions 里配置 `CLOUDFLARE_API_TOKEN`（Cloudflare → My Profile → API Tokens，权限 Account / Cloudflare Pages / Edit）；没有这个 Secret 时运行会在 Secrets 一步停下并给出提示。
+
+手动部署（本机已 `wrangler login`）：`npm run build && npx wrangler pages deploy ./dist --project-name gemini-reset --branch main`。
 
 ## 目录
 
-- `src/lib/stats.ts` — 全部统计计算（纯函数），`stats.test.ts` 为单测
+- `src/App.tsx` — 装配、数据加载与后台刷新、主题 / 语言切换
+- `src/components/` — TopHud、HeroStage（主角：天数计数 + 3D 月亮）、PowerMoonCanvas、MoonCollection、MoonDetailModal、OdysseyLog（统计条与页脚）、KingdomBackdrop
+- `src/lib/stats.ts` — 全部统计计算（纯函数）；`liveData.ts` — 上游拉取、校验、新重置检测（各有单测）
+- `src/lib/moons.ts` / `threeMoon.ts` / `moonThumbnails.ts` — 每次重置对应的月亮与 3D 渲染
 - `src/lib/i18n.ts` — 中英文案
-- `src/components/` — Nav / StatusHero / StatTiles / WaitGauge / Timeline / MonthlyChart / WeekdayStrip / GapHistogram / Feed / Faq / AboutData / Footer
-- `public/data/` — 数据快照
+- `public/data/` — 兜底数据快照；`public/refpic/` — 设计参考图，不参与部署
 
 ## 来源
 
-前端由 Google AI Studio（Build · Gemini 4 Neon · Max 模式）根据需求说明生成，导出后做了少量修正：去掉未使用的模板依赖、补 favicon、中文单位统一、FAQ 里各套餐刷新周期的口径对齐官方文档。
+第一版前端由 Google AI Studio（Build · Gemini 4 Neon · Max 模式）按需求说明生成；随后用 Antigravity 改成 Power Moon 3D 版；实时数据与自动部署由 Hermes 补上。
