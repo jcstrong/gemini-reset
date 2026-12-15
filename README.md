@@ -16,6 +16,7 @@
 - **间隔分析**：相邻重置间隔直方图 + 最长等待 Top 5
 - **公告流**：按类型 / 范围筛选、搜索、展开原文、跳转 X
 - FAQ、数据来源与术语定义、署名
+- **全局「I want reset」点数**：按钮数字是所有浏览器共享的累计值，换个浏览器 / 设备不会归零（见下文「全局点数」）
 - 深色 / 浅色主题，EN / 简体中文切换，移动端适配
 
 ## 数据
@@ -23,6 +24,19 @@
 - **数据流**：页面打开时先向 [gemini-resets.com/data/resets.json](https://gemini-resets.com/data/resets.json) 取最新数据（上游允许跨域读取、边缘缓存 5 分钟），取不到才退回自带的 `public/data/resets.json` 快照；之后每 5 分钟、以及标签页切回前台时自动重取，所以新重置发布后十来分钟内页面会自己更新，不需要重新部署（逻辑在 `src/lib/liveData.ts`）。
 - 后台刷新发现新重置时，页面弹一条提示并更新主角；页脚显示「实时数据 · 更新于 HH:MM」，连不上上游时显示「离线快照」。
 - `public/data/resets.json`：兜底用的快照（全部事件，最新在前）。`kind` 为 `reset` 的才是重置；`limit_change` 是额度调整，不计入任何重置统计。`public/data/summary.json`：上游预计算的汇总与术语定义，只用于交叉核对；页面上的数字全部现算（`src/lib/stats.ts`）。
+
+## 全局点数（I want reset 计数）
+
+英雄区的「I want reset」按钮数字是**全站共享的累计值**：每次点击向 `POST /api/votes` 原子 +1（单条 SQL UPSERT，并发不会丢票），页面打开时 `GET /api/votes` 读回总数。实现是一个极小的 Pages Function（`functions/api/votes.ts`），存储用 Cloudflare D1 的一行表，免费额度足够。
+
+存储是一次性的两项配置，**已经配好（2026-12-15）**：D1 库 `gemini-reset-votes` 已创建，并以变量名 `DB` 绑定到 Pages 项目 `gemini-reset` 的 production 和 preview，之后 push 即自动生效。换库或重建项目时按下面两步重做：
+
+1. 建库：Dashboard → **Storage & Databases → D1** → Create database，名字随意（如 `gemini-reset-votes`），位置选 Automatic 即可。表不用手动建，Function 首次请求时会 `CREATE TABLE IF NOT EXISTS` 自建。
+2. 绑定：**Workers & Pages → gemini-reset → Settings → Functions（Bindings）→ D1 database bindings** → Add binding：变量名必须填 **`DB`**，数据库选上一步建的那个。
+
+绑定缺失或 D1 出错时，函数会回 503，前端自动退回旧的 localStorage 行为（只数本浏览器），页面不会报错。
+
+本地联调：`npm run build && npx wrangler pages dev dist --d1 DB --port 8788`（本地模拟 D1，无需登录），配合 `npm run dev`，vite 已把 `/api` 代理到 8788。只跑 `npm run dev` 也行，此时点数退回本地模式。
 
 ## 开发
 
@@ -47,6 +61,7 @@ npm run build      # 产物在 dist/；postbuild 会自动移除 dist/refpic（�
 ## 目录
 
 - `src/App.tsx` — 装配、数据加载与后台刷新、主题 / 语言切换
+- `functions/` — Pages Functions：`api/votes.ts` 提供全局点数的读 / 原子累加接口
 - `src/components/` — TopHud、HeroStage（主角：天数计数 + 3D 月亮）、PowerMoonCanvas、MoonCollection、MoonDetailModal、OdysseyLog（统计条与页脚）、KingdomBackdrop
 - `src/lib/stats.ts` — 全部统计计算（纯函数）；`liveData.ts` — 上游拉取、校验、新重置检测（各有单测）
 - `src/lib/moons.ts` / `threeMoon.ts` / `moonThumbnails.ts` — 每次重置对应的月亮与 3D 渲染

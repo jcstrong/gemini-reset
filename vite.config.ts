@@ -39,6 +39,13 @@ export default defineConfig(() => {
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      // Full-stack local dev: build first, then `npx wrangler pages dev dist`
+      // serves the Pages Functions (with a local D1) on 8788. Running plain
+      // `npm run dev` alone is fine too — /api just fails and the vote counter
+      // falls back to localStorage.
+      proxy: {
+        '/api': 'http://127.0.0.1:8788',
+      },
     },
   };
 });

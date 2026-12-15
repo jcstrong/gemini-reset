@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ChevronDown, Flame, RefreshCw, Sparkles, Undo2 } from 'lucide-react';
 import { PowerMoonCanvas } from './PowerMoonCanvas';
 import { formatDateTime, formatShortDate, getDictionary, type Locale } from '@/src/lib/i18n';
@@ -13,11 +13,16 @@ import type { ComputedStats } from '@/src/lib/types';
 
 /** Preview cycles the 10 Kingdom colors, then the Multi Moon and the Power Star */
 const PREVIEW_VARIANTS = ALL_MOON_VARIANTS.filter((m) => m.kind !== 'ghost');
-const WANT_RESET_STORAGE_KEY = 'gemini-reset-want-votes';
+// The vote total is shared by every browser via the /api/votes Pages Function
+// (functions/api/votes.ts, backed by D1). localStorage only caches the best
+// known total for first paint, and keeps counting locally when the API is
+// unreachable — the behaviour the site had before the global counter existed.
+const WANT_RESET_CACHE_KEY = 'gemini-reset-want-votes';
+const VOTES_API_URL = '/api/votes';
 
-function getInitialVoteCount(): number {
+function readCachedVotes(): number {
   try {
-    const raw = localStorage.getItem(WANT_RESET_STORAGE_KEY);
+    const raw = localStorage.getItem(WANT_RESET_CACHE_KEY);
     if (raw) {
       const parsed = Number.parseInt(raw, 10);
       if (Number.isFinite(parsed) && parsed >= 0) return parsed;
@@ -26,6 +31,14 @@ function getInitialVoteCount(): number {
     // ignore storage errors
   }
   return 0;
+}
+
+function cacheVotes(count: number): void {
+  try {
+    localStorage.setItem(WANT_RESET_CACHE_KEY, String(count));
+  } catch {
+    // ignore storage errors
+  }
 }
 
 interface HeroStageProps {
@@ -49,13 +62,44 @@ export function HeroStage({
   const [previewActive, setPreviewActive] = useState(false);
   const [previewColorIndex, setPreviewColorIndex] = useState(nextMoon.order >= 0 ? nextMoon.order : 0);
 
-  // Interactive "I want reset" voter counter
-  const [voteCount, setVoteCount] = useState<number>(getInitialVoteCount);
+  // Interactive "I want reset" voter counter — global, shared across browsers.
+  // null means "not synced yet and nothing cached"; rendered as an ellipsis.
+  const [voteCount, setVoteCount] = useState<number | null>(() => {
+    const cached = readCachedVotes();
+    return cached > 0 ? cached : null;
+  });
   const [votePops, setVotePops] = useState<
     Array<{ id: number; offsetX: number; rotate: number }>
   >([]);
   const [voteRingId, setVoteRingId] = useState<number>(0);
   const nextPopIdRef = useRef(1);
+  // Serializes vote POSTs so concurrent clicks resolve in order and an
+  // out-of-order response can never regress the displayed total.
+  const voteChainRef = useRef<Promise<void>>(Promise.resolve());
+
+  // Sync the global total on load. The localStorage cache answers instantly;
+  // the server is authoritative and overwrites it when it responds.
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(VOTES_API_URL);
+        if (!res.ok) throw new Error(`votes API ${res.status}`);
+        const data = (await res.json()) as { count?: unknown };
+        const count = typeof data.count === 'number' && data.count >= 0 ? data.count : null;
+        if (cancelled || count === null) return;
+        setVoteCount((prev) => (prev === null ? count : Math.max(prev, count)));
+        cacheVotes(count);
+      } catch {
+        // API unreachable (dev server without wrangler, or the D1 binding not
+        // configured yet): fall back to the cached per-browser count.
+        if (!cancelled) setVoteCount((prev) => prev ?? readCachedVotes());
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const isRealResetToday = stats.resetLandedTodayUtc;
   const isShowingResetState = isRealResetToday || previewActive;
@@ -95,20 +139,32 @@ export function HeroStage({
   };
 
   const handleWantResetVote = () => {
-    setVoteCount((prev) => {
-      const next = prev + 1;
-      try {
-        localStorage.setItem(WANT_RESET_STORAGE_KEY, String(next));
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
+    // Optimistic: the badge bumps immediately, then the server's authoritative
+    // total replaces it.
+    setVoteCount((prev) => (prev ?? 0) + 1);
     const id = nextPopIdRef.current++;
     const offsetX = Math.round((Math.random() - 0.5) * 64);
     const rotate = Math.round((Math.random() - 0.5) * 20);
     setVotePops((prev) => [...prev.slice(-11), { id, offsetX, rotate }]);
     setVoteRingId(id);
+
+    // Count on the shared server (+1 from every browser). If the API is
+    // unreachable the optimistic count stays on screen and the cache keeps
+    // advancing, so the per-browser fallback behaviour is preserved.
+    voteChainRef.current = voteChainRef.current.then(async () => {
+      try {
+        const res = await fetch(VOTES_API_URL, { method: 'POST' });
+        if (!res.ok) throw new Error(`votes API ${res.status}`);
+        const data = (await res.json()) as { count?: unknown };
+        const count = typeof data.count === 'number' && data.count > 0 ? data.count : null;
+        if (count !== null) {
+          setVoteCount((prev) => (prev === null ? count : Math.max(prev, count)));
+          cacheVotes(count);
+        }
+      } catch {
+        cacheVotes(readCachedVotes() + 1);
+      }
+    });
   };
 
   const todayResetEvent = stats.todayResets[stats.todayResets.length - 1] ?? stats.lastReset;
@@ -314,7 +370,7 @@ export function HeroStage({
           <button
             type="button"
             onClick={handleWantResetVote}
-            aria-label={t.hero.wantResetAria(voteCount)}
+            aria-label={t.hero.wantResetAria(voteCount ?? 0)}
             className="want-reset-btn group relative inline-flex items-center gap-2.5 overflow-hidden rounded-full px-6 py-2.5 sm:px-7 sm:py-3 font-display text-sm sm:text-base font-bold tracking-wide text-amber-950 transition-all duration-150 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-300/80"
           >
             {/* Periodic glossy light sheen */}
@@ -341,12 +397,12 @@ export function HeroStage({
             </span>
 
             <span
-              key={voteCount}
+              key={voteCount ?? 'unsynced'}
               className={`relative rounded-full bg-amber-950/16 px-2.5 py-0.5 font-mono text-xs sm:text-sm font-extrabold tabular-nums text-amber-950 ring-1 ring-inset ring-amber-950/15 shadow-[inset_0_1px_2px_rgba(120,45,0,0.18)] ${
                 voteRingId > 0 ? 'animate-count-bump' : ''
               }`}
             >
-              {voteCount.toLocaleString()}
+              {voteCount === null ? '…' : voteCount.toLocaleString()}
             </span>
           </button>
 
