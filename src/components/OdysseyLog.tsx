@@ -1,15 +1,19 @@
 import { useState } from 'react';
 import { ChevronDown, ExternalLink } from 'lucide-react';
+import { WaitTimelineChart } from '@/src/components/WaitTimelineChart';
 import { formatClock, formatShortDate, getDictionary, type Locale } from '@/src/lib/i18n';
 import type { DataSource } from '@/src/lib/liveData';
+import type { DecoratedResetEvent } from '@/src/lib/moons';
 import type { ComputedStats, ResetsMeta } from '@/src/lib/types';
 
 interface OdysseyLogProps {
   stats: ComputedStats;
   locale: Locale;
+  moonById?: Map<string, DecoratedResetEvent>;
+  onSelect?: (item: DecoratedResetEvent) => void;
 }
 
-export function OdysseyLog({ stats, locale }: OdysseyLogProps) {
+export function OdysseyLog({ stats, locale, moonById, onSelect }: OdysseyLogProps) {
   const t = getDictionary(locale);
   const [expanded, setExpanded] = useState(true);
 
@@ -171,6 +175,14 @@ export function OdysseyLog({ stats, locale }: OdysseyLogProps) {
                 )}
               </div>
             </div>
+
+            {/* Wait Intervals Over Time (Chronological) */}
+            <WaitTimelineChart
+              stats={stats}
+              locale={locale}
+              moonById={moonById}
+              onSelect={onSelect}
+            />
 
             {/* Brief 3-item FAQ */}
             <div>

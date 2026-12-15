@@ -4,10 +4,12 @@ import type {
   HistogramBucket,
   MonthlyCount,
   ResetEvent,
+  WaitTimelinePoint,
   WeekdayShare,
 } from './types';
 
 export const MS_PER_DAY = 86_400_000;
+export const DROUGHT_THRESHOLD_DAYS = 20;
 const AVG_DAYS_PER_MONTH = 30.4375;
 
 /**
@@ -315,4 +317,34 @@ export function computeStats(events: ResetEvent[], now: Date = new Date()): Comp
     monthlyCounts: monthlyCounts(events, now),
     topWaits: topWaits(gaps, 5),
   };
+}
+
+/**
+ * Builds chronological wait-interval points (oldest to newest), appending the
+ * current ongoing wait since the last reset when no reset has landed today (UTC).
+ */
+export function buildWaitTimeline(stats: ComputedStats): WaitTimelinePoint[] {
+  const points: WaitTimelinePoint[] = stats.gaps.map((g) => ({
+    id: g.toEvent.id,
+    fromDate: g.fromDate,
+    toDate: g.toDate,
+    days: g.days,
+    isOngoing: false,
+    isDrought: g.days >= DROUGHT_THRESHOLD_DAYS,
+    toEvent: g.toEvent,
+  }));
+
+  if (!stats.resetLandedTodayUtc && stats.lastReset && stats.exactDaysSinceLast > 0) {
+    points.push({
+      id: 'ongoing',
+      fromDate: stats.lastReset.announced_at,
+      toDate: `${stats.todayUtcDate}T00:00:00.000Z`,
+      days: stats.exactDaysSinceLast,
+      isOngoing: true,
+      isDrought: stats.exactDaysSinceLast >= DROUGHT_THRESHOLD_DAYS,
+      toEvent: null,
+    });
+  }
+
+  return points;
 }

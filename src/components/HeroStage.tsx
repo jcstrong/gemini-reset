@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import { ChevronDown, Flame, RefreshCw, Sparkles, Undo2 } from 'lucide-react';
 import { PowerMoonCanvas } from './PowerMoonCanvas';
 import { formatDateTime, formatShortDate, getDictionary, type Locale } from '@/src/lib/i18n';
@@ -51,7 +51,10 @@ export function HeroStage({
 
   // Interactive "I want reset" voter counter
   const [voteCount, setVoteCount] = useState<number>(getInitialVoteCount);
-  const [votePops, setVotePops] = useState<Array<{ id: number; offsetX: number }>>([]);
+  const [votePops, setVotePops] = useState<
+    Array<{ id: number; offsetX: number; rotate: number }>
+  >([]);
+  const [voteRingId, setVoteRingId] = useState<number>(0);
   const nextPopIdRef = useRef(1);
 
   const isRealResetToday = stats.resetLandedTodayUtc;
@@ -102,8 +105,10 @@ export function HeroStage({
       return next;
     });
     const id = nextPopIdRef.current++;
-    const offsetX = Math.round((Math.random() - 0.5) * 36);
-    setVotePops((prev) => [...prev.slice(-11), { id, offsetX }]);
+    const offsetX = Math.round((Math.random() - 0.5) * 64);
+    const rotate = Math.round((Math.random() - 0.5) * 20);
+    setVotePops((prev) => [...prev.slice(-11), { id, offsetX, rotate }]);
+    setVoteRingId(id);
   };
 
   const todayResetEvent = stats.todayResets[stats.todayResets.length - 1] ?? stats.lastReset;
@@ -289,20 +294,58 @@ export function HeroStage({
           )}
         </div>
 
-        {/* Interactive "I want reset" voter button */}
-        <div className="relative mt-4 inline-flex">
+        {/* Interactive "I want reset" tactile 3D arcade button */}
+        <div className="relative mt-5 mb-1.5 inline-flex items-center justify-center">
+          {/* Warm ambient halo behind button */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-2 rounded-full bg-gradient-to-r from-amber-400/45 via-yellow-300/50 to-orange-400/45 blur-xl opacity-65 transition-opacity duration-300 dark:opacity-55"
+          />
+
+          {/* Expanding golden pulse ring on each click */}
+          {voteRingId > 0 && (
+            <span
+              key={voteRingId}
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 rounded-full border-2 border-amber-300/90 animate-vote-ring"
+            />
+          )}
+
           <button
             type="button"
             onClick={handleWantResetVote}
             aria-label={t.hero.wantResetAria(voteCount)}
-            className="group inline-flex items-center gap-2 rounded-full px-4 py-1.5 font-display text-xs sm:text-sm font-bold tracking-wide transition-all duration-150 hover:scale-[1.04] active:scale-95 cursor-pointer odyssey-pill border bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-400 text-amber-950 border-amber-200/80 shadow-md hover:shadow-lg dark:from-amber-400/95 dark:via-yellow-400/95 dark:to-orange-400/95 dark:border-amber-200/50"
+            className="want-reset-btn group relative inline-flex items-center gap-2.5 overflow-hidden rounded-full px-6 py-2.5 sm:px-7 sm:py-3 font-display text-sm sm:text-base font-bold tracking-wide text-amber-950 transition-all duration-150 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-300/80"
           >
-            <Flame
-              className="h-3.5 w-3.5 text-orange-700 transition-transform duration-150 group-hover:scale-110 group-active:scale-125"
+            {/* Periodic glossy light sheen */}
+            <span
               aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/65 to-transparent animate-btn-sheen"
             />
-            <span>{t.hero.wantResetButton}</span>
-            <span className="rounded-full bg-amber-950/15 px-2 py-0.5 font-mono text-xs font-extrabold tabular-nums text-amber-950">
+
+            {/* Top inner highlight glaze */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-3 top-0.5 h-1/2 rounded-full bg-gradient-to-b from-white/55 to-transparent"
+            />
+
+            <span className="relative flex h-6 w-6 items-center justify-center rounded-full bg-orange-600/18 ring-1 ring-inset ring-orange-800/15 transition-transform duration-150 group-hover:scale-110 group-hover:-rotate-6 group-active:scale-125">
+              <Flame
+                className="h-3.5 w-3.5 fill-orange-600 text-orange-700"
+                aria-hidden="true"
+              />
+            </span>
+
+            <span className="relative drop-shadow-[0_1px_0_rgba(255,255,255,0.55)]">
+              {t.hero.wantResetButton}
+            </span>
+
+            <span
+              key={voteCount}
+              className={`relative rounded-full bg-amber-950/16 px-2.5 py-0.5 font-mono text-xs sm:text-sm font-extrabold tabular-nums text-amber-950 ring-1 ring-inset ring-amber-950/15 shadow-[inset_0_1px_2px_rgba(120,45,0,0.18)] ${
+                voteRingId > 0 ? 'animate-count-bump' : ''
+              }`}
+            >
               {voteCount.toLocaleString()}
             </span>
           </button>
@@ -314,10 +357,16 @@ export function HeroStage({
               onAnimationEnd={() =>
                 setVotePops((prev) => prev.filter((item) => item.id !== pop.id))
               }
-              style={{ left: `calc(50% + ${pop.offsetX}px)` }}
-              className="pointer-events-none absolute -top-2 font-mono text-xs font-extrabold text-amber-600 dark:text-amber-300 animate-vote-pop select-none"
+              style={
+                {
+                  left: `calc(50% + ${pop.offsetX}px)`,
+                  '--pop-rot': `${pop.rotate}deg`,
+                } as CSSProperties
+              }
+              className="pointer-events-none absolute -top-2 inline-flex items-center gap-0.5 font-mono text-sm font-extrabold text-amber-500 drop-shadow-[0_2px_6px_rgba(245,158,11,0.55)] dark:text-amber-300 animate-vote-pop select-none"
             >
-              +1
+              <span>+1</span>
+              <span className="text-[10px] text-yellow-400 dark:text-yellow-200">✦</span>
             </span>
           ))}
         </div>

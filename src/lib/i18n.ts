@@ -109,6 +109,18 @@ export interface Dictionary {
     gapsCaption: (median: number, mean: number) => string;
     bucketDays: (label: string) => string;
     topWaitsHeading: string;
+    timelineHeading: string;
+    timelineCaption: (gapCount: number, hasOngoing: boolean) => string;
+    timelineAvgLabel: (mean: number) => string;
+    timelineDroughtLegend: string;
+    timelineOngoingLegend: string;
+    timelineOngoingAxis: string;
+    timelineOngoingTitle: string;
+    timelineToday: string;
+    timelineHint: string;
+    timelineClickDetail: string;
+    timelineWaitDuration: (days: number) => string;
+    timelineOngoingDuration: (days: number) => string;
     faqHeading: string;
     faqItems: Array<{ q: string; a: string }>;
     dataSourcePrefix: string;
@@ -226,6 +238,21 @@ const en: Dictionary = {
     gapsCaption: (median, mean) => `Median ${median}d · Mean ${mean}d between resets`,
     bucketDays: (label) => `${label}d`,
     topWaitsHeading: 'Longest Droughts',
+    timelineHeading: 'Wait Intervals Over Time',
+    timelineCaption: (gapCount, hasOngoing) =>
+      hasOngoing
+        ? `${gapCount} chronological reset gaps plus the ongoing wait.`
+        : `${gapCount} chronological gaps between consecutive resets.`,
+    timelineAvgLabel: (mean) => `Avg ${mean}d`,
+    timelineDroughtLegend: '20d+ drought',
+    timelineOngoingLegend: 'Ongoing',
+    timelineOngoingAxis: 'Now',
+    timelineOngoingTitle: 'Current wait',
+    timelineToday: 'Today',
+    timelineHint: 'Hover a bar to inspect dates · Click a reset to open its moon',
+    timelineClickDetail: 'Click to inspect moon',
+    timelineWaitDuration: (days) => `Waited ${days}d`,
+    timelineOngoingDuration: (days) => `${days}d so far`,
     faqHeading: 'Quick Notes',
     faqItems: [
       {
@@ -367,6 +394,21 @@ const zh: Dictionary = {
     gapsCaption: (median, mean) => `中位间隔 ${median} 天 · 平均间隔 ${mean} 天`,
     bucketDays: (label) => `${label} 天`,
     topWaitsHeading: '历史最长旱期',
+    timelineHeading: '等待间隔趋势（按时间）',
+    timelineCaption: (gapCount, hasOngoing) =>
+      hasOngoing
+        ? `按重置时间顺序展示 ${gapCount} 次等待间隔，含当前进行中的等待。`
+        : `按重置时间顺序展示全部 ${gapCount} 次相邻重置的等待天数。`,
+    timelineAvgLabel: (mean) => `平均 ${mean} 天`,
+    timelineDroughtLegend: '≥20 天旱期',
+    timelineOngoingLegend: '当前等待',
+    timelineOngoingAxis: '当前',
+    timelineOngoingTitle: '当前等待中',
+    timelineToday: '今天',
+    timelineHint: '悬停查看每次间隔日期 · 点击历史柱条可打开对应力量之月',
+    timelineClickDetail: '点击查看月亮',
+    timelineWaitDuration: (days) => `等待 ${days} 天`,
+    timelineOngoingDuration: (days) => `已等待 ${days} 天`,
     faqHeading: '简要说明',
     faqItems: [
       {
@@ -424,6 +466,14 @@ export function formatShortDate(iso: string, locale: Locale): string {
     year: 'numeric',
     timeZone: 'UTC',
   }).format(date);
+}
+
+export function formatMonthDay(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const m = date.getUTCMonth() + 1;
+  const d = date.getUTCDate();
+  return `${m}/${d}`;
 }
 
 export function formatDateTime(iso: string, locale: Locale): string {

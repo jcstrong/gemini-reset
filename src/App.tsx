@@ -244,7 +244,12 @@ export default function App() {
             />
 
             {/* Supporting Cast 1: Flight Log & Patterns (expanded by default) */}
-            <OdysseyLog stats={stats} locale={locale} />
+            <OdysseyLog
+              stats={stats}
+              locale={locale}
+              moonById={moonAssignment.byId}
+              onSelect={setSelectedItem}
+            />
 
             {/* Supporting Cast 2: Collected 10-color Power Moons (collapsed by default) */}
             <MoonCollection

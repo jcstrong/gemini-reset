@@ -99,6 +99,21 @@ export interface GapRecord {
   days: number;
 }
 
+export interface WaitTimelinePoint {
+  /** Unique React key: `toEvent.id` for completed gaps, `'ongoing'` for current wait */
+  id: string;
+  fromDate: string;
+  toDate: string;
+  /** Exact wait in days (rounded to 2 decimals) */
+  days: number;
+  /** True for the current ongoing wait since the latest reset */
+  isOngoing: boolean;
+  /** True when wait falls into the 20+ days drought tier */
+  isDrought: boolean;
+  /** The reset event that ended this wait; null for ongoing wait */
+  toEvent: ResetEvent | null;
+}
+
 export interface HistogramBucket {
   id: '0-2' | '2-5' | '5-10' | '10-20' | '20+';
   label: string;

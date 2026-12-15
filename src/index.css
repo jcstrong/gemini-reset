@@ -108,13 +108,105 @@ html.dark body {
 
 @keyframes vote-pop {
   0% {
+    opacity: 0;
+    transform: translate(-50%, 4px) scale(0.7) rotate(var(--pop-rot, 0deg));
+  }
+  18% {
     opacity: 1;
-    transform: translate(-50%, 0) scale(0.9);
+    transform: translate(-50%, -8px) scale(1.18) rotate(var(--pop-rot, 0deg));
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -28px) scale(1.15);
+    transform: translate(-50%, -40px) scale(0.95) rotate(var(--pop-rot, 0deg));
   }
+}
+
+@keyframes vote-ring {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.24, 1.48);
+  }
+}
+
+@keyframes btn-sheen {
+  0%,
+  72% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  100% {
+    transform: translateX(240%) skewX(-22deg);
+  }
+}
+
+@keyframes count-bump {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.22);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Tactile 3D Odyssey arcade push-button for "I want reset" */
+.want-reset-btn {
+  background: linear-gradient(180deg, #fff078 0%, #ffc72c 48%, #ff9a1a 100%);
+  border: 1.5px solid rgba(255, 248, 196, 0.92);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.8),
+    inset 0 -2px 4px rgba(196, 88, 0, 0.22),
+    0 5px 0 #c76206,
+    0 12px 26px -6px rgba(245, 138, 11, 0.52);
+}
+
+.dark .want-reset-btn {
+  border-color: rgba(255, 242, 168, 0.72);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.78),
+    inset 0 -2px 4px rgba(180, 74, 0, 0.26),
+    0 5px 0 #b85204,
+    0 14px 32px -4px rgba(255, 166, 28, 0.52),
+    0 0 22px -2px rgba(255, 214, 70, 0.34);
+}
+
+.want-reset-btn:hover {
+  background: linear-gradient(180deg, #fff48f 0%, #ffd03d 48%, #ffa324 100%);
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -2px 4px rgba(196, 88, 0, 0.2),
+    0 7px 0 #c76206,
+    0 18px 34px -6px rgba(245, 146, 11, 0.68);
+}
+
+.dark .want-reset-btn:hover {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.88),
+    inset 0 -2px 4px rgba(180, 74, 0, 0.24),
+    0 7px 0 #b85204,
+    0 18px 38px -4px rgba(255, 174, 34, 0.68),
+    0 0 28px 0px rgba(255, 224, 92, 0.45);
+}
+
+.want-reset-btn:active {
+  transform: translateY(4px) scale(0.99);
+  box-shadow:
+    inset 0 2px 4px rgba(180, 74, 0, 0.25),
+    0 1px 0 #c76206,
+    0 4px 12px -4px rgba(245, 138, 11, 0.45);
+}
+
+.dark .want-reset-btn:active {
+  box-shadow:
+    inset 0 2px 4px rgba(160, 62, 0, 0.3),
+    0 1px 0 #b85204,
+    0 5px 16px -4px rgba(255, 166, 28, 0.45);
 }
 
 .animate-float-slow {
@@ -134,7 +226,19 @@ html.dark body {
 }
 
 .animate-vote-pop {
-  animation: vote-pop 650ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: vote-pop 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-vote-ring {
+  animation: vote-ring 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-btn-sheen {
+  animation: btn-sheen 4.4s ease-in-out infinite;
+}
+
+.animate-count-bump {
+  animation: count-bump 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {

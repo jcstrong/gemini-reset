@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { assignResetMoons, ODYSSEY_MOON_PALETTE } from './moons';
 import {
+  buildWaitTimeline,
   computeStats,
   gapsBetweenResets,
   histogram,
@@ -157,4 +158,35 @@ test('assignResetMoons cycles through all 10 Odyssey moon colors chronologically
     assert.equal(p.moon, null);
     assert.equal(p.resetNumber, null);
   }
+});
+
+test('buildWaitTimeline orders gaps chronologically and appends ongoing wait when no reset today', () => {
+  const stats = computeStats(resetsPayload.data, SNAPSHOT_NOW);
+  const timeline = buildWaitTimeline(stats);
+
+  assert.equal(timeline.length, stats.gaps.length + 1);
+  assert.equal(timeline[0].isOngoing, false);
+  assert.equal(timeline[timeline.length - 1].isOngoing, true);
+  assert.equal(timeline[timeline.length - 1].id, 'ongoing');
+  assert.equal(timeline[timeline.length - 1].days, stats.exactDaysSinceLast);
+
+  // Completed points stay in chronological ascending order
+  for (let i = 1; i < stats.gaps.length; i++) {
+    assert.ok(
+      new Date(timeline[i - 1].toDate).getTime() <= new Date(timeline[i].toDate).getTime()
+    );
+  }
+
+  // Drought flag matches the 20+ day threshold
+  const droughts = timeline.filter((p) => p.isDrought);
+  assert.equal(droughts.length, 4);
+  for (const d of droughts) {
+    assert.ok(d.days >= 20);
+  }
+
+  // On a reset day (UTC), no extra ongoing point is appended
+  const dec5Stats = computeStats(resetsPayload.data, new Date('2026-12-05T23:59:00.000Z'));
+  const dec5Timeline = buildWaitTimeline(dec5Stats);
+  assert.equal(dec5Timeline.length, dec5Stats.gaps.length);
+  assert.equal(dec5Timeline.some((p) => p.isOngoing), false);
 });
