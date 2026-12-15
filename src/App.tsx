@@ -4,7 +4,7 @@ import { HeroStage } from '@/src/components/HeroStage';
 import { KingdomBackdrop } from '@/src/components/KingdomBackdrop';
 import { MoonCollection } from '@/src/components/MoonCollection';
 import { MoonDetailModal } from '@/src/components/MoonDetailModal';
-import { OdysseyLog } from '@/src/components/OdysseyLog';
+import { OdysseyLog, SiteFooter } from '@/src/components/OdysseyLog';
 import { TopHud } from '@/src/components/TopHud';
 import { formatClock, getDictionary, type Locale } from '@/src/lib/i18n';
 import {
@@ -243,7 +243,10 @@ export default function App() {
               nextMoon={moonAssignment.nextMoon}
             />
 
-            {/* Supporting Cast 1: Collected 10-color Power Moons */}
+            {/* Supporting Cast 1: Flight Log & Patterns (expanded by default) */}
+            <OdysseyLog stats={stats} locale={locale} />
+
+            {/* Supporting Cast 2: Collected 10-color Power Moons (collapsed by default) */}
             <MoonCollection
               allItems={moonAssignment.newestFirst}
               resetItems={moonAssignment.resetsNewestFirst}
@@ -251,9 +254,7 @@ export default function App() {
               onSelect={setSelectedItem}
             />
 
-            {/* Supporting Cast 2: Whisper-quiet Flight Log & Footer */}
-            <OdysseyLog
-              stats={stats}
+            <SiteFooter
               meta={resetsData.meta}
               locale={locale}
               source={source}

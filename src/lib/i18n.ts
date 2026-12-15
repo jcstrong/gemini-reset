@@ -51,7 +51,8 @@ export interface Dictionary {
     waitMoodDrought: string;
     lastResetLine: (dateStr: string, moonName: string, percentile: number) => string;
     todayResetLine: (author: string, timeStr: string) => string;
-    nextMoonHint: (moonName: string, kingdom: string) => string;
+    wantResetButton: string;
+    wantResetAria: (count: number) => string;
     interactHint: string;
     previewButton: string;
     exitPreviewButton: string;
@@ -73,6 +74,8 @@ export interface Dictionary {
     scopeEveryone: string;
     scopePaid: string;
     galleryHeading: string;
+    toggleOpen: (count: number) => string;
+    toggleClose: string;
   };
   modal: {
     closeAria: string;
@@ -163,7 +166,8 @@ const en: Dictionary = {
     lastResetLine: (dateStr, moonName, percentile) =>
       `Last reset ${dateStr} (${moonName}) · Longer than ${percentile}% of past waits`,
     todayResetLine: (author, timeStr) => `Announced by @${author} · ${timeStr}`,
-    nextMoonHint: (moonName, kingdom) => `Next reset unlocks: ${moonName} (${kingdom})`,
+    wantResetButton: 'I want reset',
+    wantResetAria: (count) => `I want reset — ${count} votes`,
     interactHint: 'Drag moon to spin · Tap to bounce',
     previewButton: 'Preview reset moon',
     exitPreviewButton: 'Back to live status',
@@ -186,6 +190,8 @@ const en: Dictionary = {
     openDetailAria: (label) => `Inspect ${label}`,
     scopeEveryone: 'Everyone',
     scopePaid: 'Paid tiers',
+    toggleOpen: (count) => `Show ${count} Moons`,
+    toggleClose: 'Hide Collection',
   },
   modal: {
     closeAria: 'Close moon details',
@@ -302,7 +308,8 @@ const zh: Dictionary = {
     lastResetLine: (dateStr, moonName, percentile) =>
       `上次重置 ${dateStr}（${moonName}）· 已超过历史上 ${percentile}% 的等待`,
     todayResetLine: (author, timeStr) => `由 @${author} 宣布 · ${timeStr}`,
-    nextMoonHint: (moonName, kingdom) => `下一次重置将点亮：${moonName}（${kingdom}）`,
+    wantResetButton: 'I want reset',
+    wantResetAria: (count) => `I want reset — 当前 ${count} 票`,
     interactHint: '拖动月亮可 3D 旋转 · 点击弹跳',
     previewButton: '预览重置月亮',
     exitPreviewButton: '返回实时状态',
@@ -325,6 +332,8 @@ const zh: Dictionary = {
     openDetailAria: (label) => `查看 ${label} 详情`,
     scopeEveryone: '全员',
     scopePaid: '付费档位',
+    toggleOpen: (count) => `展开收集架 (${count})`,
+    toggleClose: '收起收集架',
   },
   modal: {
     closeAria: '关闭月亮详情',

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ChevronDown, RefreshCw, Sparkles, Undo2 } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ChevronDown, Flame, RefreshCw, Sparkles, Undo2 } from 'lucide-react';
 import { PowerMoonCanvas } from './PowerMoonCanvas';
 import { formatDateTime, formatShortDate, getDictionary, type Locale } from '@/src/lib/i18n';
 import {
@@ -13,6 +13,20 @@ import type { ComputedStats } from '@/src/lib/types';
 
 /** Preview cycles the 10 Kingdom colors, then the Multi Moon and the Power Star */
 const PREVIEW_VARIANTS = ALL_MOON_VARIANTS.filter((m) => m.kind !== 'ghost');
+const WANT_RESET_STORAGE_KEY = 'gemini-reset-want-votes';
+
+function getInitialVoteCount(): number {
+  try {
+    const raw = localStorage.getItem(WANT_RESET_STORAGE_KEY);
+    if (raw) {
+      const parsed = Number.parseInt(raw, 10);
+      if (Number.isFinite(parsed) && parsed >= 0) return parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return 0;
+}
 
 interface HeroStageProps {
   stats: ComputedStats;
@@ -35,6 +49,11 @@ export function HeroStage({
   const [previewActive, setPreviewActive] = useState(false);
   const [previewColorIndex, setPreviewColorIndex] = useState(nextMoon.order >= 0 ? nextMoon.order : 0);
 
+  // Interactive "I want reset" voter counter
+  const [voteCount, setVoteCount] = useState<number>(getInitialVoteCount);
+  const [votePops, setVotePops] = useState<Array<{ id: number; offsetX: number }>>([]);
+  const nextPopIdRef = useRef(1);
+
   const isRealResetToday = stats.resetLandedTodayUtc;
   const isShowingResetState = isRealResetToday || previewActive;
 
@@ -48,7 +67,6 @@ export function HeroStage({
   const lastMoonCopy = lastResetDecorated?.moon
     ? t.moons[lastResetDecorated.moon.id]
     : t.moons.yellow;
-  const nextMoonCopy = t.moons[nextMoon.id];
 
   const displayedDays = isShowingResetState ? 0 : stats.daysSinceLast;
 
@@ -71,6 +89,21 @@ export function HeroStage({
 
   const handleNextPreviewColor = () => {
     setPreviewColorIndex((prev) => (prev + 1) % PREVIEW_VARIANTS.length);
+  };
+
+  const handleWantResetVote = () => {
+    setVoteCount((prev) => {
+      const next = prev + 1;
+      try {
+        localStorage.setItem(WANT_RESET_STORAGE_KEY, String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+    const id = nextPopIdRef.current++;
+    const offsetX = Math.round((Math.random() - 0.5) * 36);
+    setVotePops((prev) => [...prev.slice(-11), { id, offsetX }]);
   };
 
   const todayResetEvent = stats.todayResets[stats.todayResets.length - 1] ?? stats.lastReset;
@@ -256,20 +289,38 @@ export function HeroStage({
           )}
         </div>
 
-        {/* Tiny teaser of which Kingdom moon unlocks next (when waiting) */}
-        {!isShowingResetState && (
-          <p className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-700/70 dark:text-sky-200/60">
-            <span
+        {/* Interactive "I want reset" voter button */}
+        <div className="relative mt-4 inline-flex">
+          <button
+            type="button"
+            onClick={handleWantResetVote}
+            aria-label={t.hero.wantResetAria(voteCount)}
+            className="group inline-flex items-center gap-2 rounded-full px-4 py-1.5 font-display text-xs sm:text-sm font-bold tracking-wide transition-all duration-150 hover:scale-[1.04] active:scale-95 cursor-pointer odyssey-pill border bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-400 text-amber-950 border-amber-200/80 shadow-md hover:shadow-lg dark:from-amber-400/95 dark:via-yellow-400/95 dark:to-orange-400/95 dark:border-amber-200/50"
+          >
+            <Flame
+              className="h-3.5 w-3.5 text-orange-700 transition-transform duration-150 group-hover:scale-110 group-active:scale-125"
               aria-hidden="true"
-              className="inline-block h-2 w-2 rounded-full"
-              style={{
-                backgroundColor: nextMoon.baseHex,
-                boxShadow: `0 0 6px ${nextMoon.glowHex}`,
-              }}
             />
-            <span>{t.hero.nextMoonHint(nextMoonCopy.name, nextMoonCopy.kingdom)}</span>
-          </p>
-        )}
+            <span>{t.hero.wantResetButton}</span>
+            <span className="rounded-full bg-amber-950/15 px-2 py-0.5 font-mono text-xs font-extrabold tabular-nums text-amber-950">
+              {voteCount.toLocaleString()}
+            </span>
+          </button>
+
+          {votePops.map((pop) => (
+            <span
+              key={pop.id}
+              aria-hidden="true"
+              onAnimationEnd={() =>
+                setVotePops((prev) => prev.filter((item) => item.id !== pop.id))
+              }
+              style={{ left: `calc(50% + ${pop.offsetX}px)` }}
+              className="pointer-events-none absolute -top-2 font-mono text-xs font-extrabold text-amber-600 dark:text-amber-300 animate-vote-pop select-none"
+            >
+              +1
+            </span>
+          ))}
+        </div>
       </div>
 
       {/* Gentle scroll cue to Moon Collection */}

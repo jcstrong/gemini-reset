@@ -6,15 +6,12 @@ import type { ComputedStats, ResetsMeta } from '@/src/lib/types';
 
 interface OdysseyLogProps {
   stats: ComputedStats;
-  meta: ResetsMeta;
   locale: Locale;
-  source: DataSource;
-  updatedAt: Date | null;
 }
 
-export function OdysseyLog({ stats, meta, locale, source, updatedAt }: OdysseyLogProps) {
+export function OdysseyLog({ stats, locale }: OdysseyLogProps) {
   const t = getDictionary(locale);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(true);
 
   const todayWeekdayShare = stats.weekdayShares.find((w) => w.isToday) ?? stats.weekdayShares[0];
   const todayWeekdayName = t.log.weekdaysShort[todayWeekdayShare.dayIndex];
@@ -22,7 +19,7 @@ export function OdysseyLog({ stats, meta, locale, source, updatedAt }: OdysseyLo
   const maxBucketCount = Math.max(1, ...stats.histogram.map((b) => b.count));
 
   return (
-    <section id="log" className="mx-auto w-full max-w-5xl px-4 pb-12 sm:px-6 sm:pb-16">
+    <section id="log" className="mx-auto w-full max-w-5xl px-4 pt-10 pb-5 sm:px-6 sm:pt-14 sm:pb-6">
       <div className="rounded-3xl border p-5 sm:p-7 backdrop-blur-xl odyssey-card bg-white/75 border-white/80 text-slate-900 dark:bg-slate-950/55 dark:border-white/12 dark:text-sky-50">
         {/* Whisper-quiet 4-number strip */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -195,43 +192,55 @@ export function OdysseyLog({ stats, meta, locale, source, updatedAt }: OdysseyLo
           </div>
         )}
       </div>
-
-      {/* Minimal Footer */}
-      <footer className="mt-6 flex flex-col items-center justify-between gap-2 px-2 text-center text-xs text-slate-700/80 dark:text-sky-200/60 sm:flex-row sm:text-left">
-        <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 sm:justify-start">
-          <span>{t.log.dataSourcePrefix}</span>
-          <a
-            href={meta.attribution.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-semibold underline decoration-dotted underline-offset-4 hover:text-slate-950 dark:hover:text-white"
-          >
-            <span>{meta.attribution.text}</span>
-            <ExternalLink className="h-3 w-3" aria-hidden="true" />
-          </a>
-          <span className="opacity-50">·</span>
-          <a
-            href={meta.attribution.license_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="underline decoration-dotted underline-offset-4 hover:text-slate-950 dark:hover:text-white"
-          >
-            {meta.attribution.license}
-          </a>
-          <span className="opacity-50">·</span>
-          {source === 'upstream' && updatedAt ? (
-            <span>{t.live.updatedLive(formatClock(updatedAt.toISOString(), locale))}</span>
-          ) : (
-            <>
-              <span>{t.log.updatedAt(formatShortDate(meta.generated_at, locale))}</span>
-              <span className="opacity-50">·</span>
-              <span>{t.live.snapshotNote}</span>
-            </>
-          )}
-        </div>
-
-        <p>{t.log.unofficialNote}</p>
-      </footer>
     </section>
+  );
+}
+
+interface SiteFooterProps {
+  meta: ResetsMeta;
+  locale: Locale;
+  source: DataSource;
+  updatedAt: Date | null;
+}
+
+export function SiteFooter({ meta, locale, source, updatedAt }: SiteFooterProps) {
+  const t = getDictionary(locale);
+
+  return (
+    <footer className="mx-auto flex w-full max-w-5xl flex-col items-center justify-between gap-2 px-6 pt-2 pb-12 text-center text-xs text-slate-700/80 dark:text-sky-200/60 sm:flex-row sm:pb-16 sm:text-left">
+      <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 sm:justify-start">
+        <span>{t.log.dataSourcePrefix}</span>
+        <a
+          href={meta.attribution.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 font-semibold underline decoration-dotted underline-offset-4 hover:text-slate-950 dark:hover:text-white"
+        >
+          <span>{meta.attribution.text}</span>
+          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+        </a>
+        <span className="opacity-50">·</span>
+        <a
+          href={meta.attribution.license_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline decoration-dotted underline-offset-4 hover:text-slate-950 dark:hover:text-white"
+        >
+          {meta.attribution.license}
+        </a>
+        <span className="opacity-50">·</span>
+        {source === 'upstream' && updatedAt ? (
+          <span>{t.live.updatedLive(formatClock(updatedAt.toISOString(), locale))}</span>
+        ) : (
+          <>
+            <span>{t.log.updatedAt(formatShortDate(meta.generated_at, locale))}</span>
+            <span className="opacity-50">·</span>
+            <span>{t.live.snapshotNote}</span>
+          </>
+        )}
+      </div>
+
+      <p>{t.log.unofficialNote}</p>
+    </footer>
   );
 }

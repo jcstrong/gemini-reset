@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { ChevronDown, Sparkles } from 'lucide-react';
 import { formatShortDate, getDictionary, type Locale } from '@/src/lib/i18n';
 import { getMoonThumbnails } from '@/src/lib/moonThumbnails';
 import { ALL_MOON_VARIANTS, type DecoratedResetEvent, type MoonVariantId } from '@/src/lib/moons';
@@ -19,23 +19,25 @@ export function MoonCollection({
   onSelect,
 }: MoonCollectionProps) {
   const t = getDictionary(locale);
+  const [expanded, setExpanded] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [thumbnails, setThumbnails] = useState<Record<MoonVariantId, string> | null>(null);
 
   useEffect(() => {
+    if (!expanded || thumbnails) return;
     const rendered = getMoonThumbnails();
     if (rendered) {
       setThumbnails(rendered);
     }
-  }, []);
+  }, [expanded, thumbnails]);
 
   const items = showAll ? allItems : resetItems;
 
   return (
-    <section id="moons" className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
+    <section id="moons" className="mx-auto w-full max-w-5xl px-4 pt-5 pb-6 sm:px-6 sm:pt-6 sm:pb-8">
       <div className="rounded-3xl border p-5 sm:p-8 backdrop-blur-xl odyssey-card bg-white/80 border-white/80 text-slate-900 dark:bg-slate-950/60 dark:border-white/12 dark:text-sky-50">
-        {/* Header & clean filter */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        {/* Header & expand/collapse toggle */}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
               {t.collection.heading}
@@ -45,42 +47,68 @@ export function MoonCollection({
             </p>
           </div>
 
-          <div
-            role="tablist"
-            className="inline-flex self-start rounded-full p-1 bg-slate-900/6 border border-slate-900/8 dark:bg-white/6 dark:border-white/10"
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            aria-expanded={expanded}
+            aria-controls="moons-collection-panel"
+            className="inline-flex shrink-0 self-start sm:self-center items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition cursor-pointer bg-slate-900/6 text-slate-700 hover:bg-slate-900/12 dark:bg-white/8 dark:text-sky-100 dark:hover:bg-white/14"
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={!showAll}
-              onClick={() => setShowAll(false)}
-              className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
-                !showAll
-                  ? 'bg-white text-slate-900 shadow-sm dark:bg-sky-400/25 dark:text-white'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-sky-200/70 dark:hover:text-white'
+            <span>
+              {expanded ? t.collection.toggleClose : t.collection.toggleOpen(resetItems.length)}
+            </span>
+            <ChevronDown
+              className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                expanded ? 'rotate-180' : ''
               }`}
-            >
-              {t.collection.filterResetsOnly(resetItems.length)}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={showAll}
-              onClick={() => setShowAll(true)}
-              className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
-                showAll
-                  ? 'bg-white text-slate-900 shadow-sm dark:bg-sky-400/25 dark:text-white'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-sky-200/70 dark:hover:text-white'
-              }`}
-            >
-              {t.collection.filterAllEvents(allItems.length)}
-            </button>
-          </div>
+              aria-hidden="true"
+            />
+          </button>
         </div>
 
-        {/* Field guide: every Power Moon variant rendered in 3D */}
-        {thumbnails && (
-          <div className="mt-5">
+        {/* Collapsible collection body */}
+        {expanded && (
+          <div
+            id="moons-collection-panel"
+            className="mt-5 border-t border-slate-900/10 pt-5 dark:border-white/10"
+          >
+            <div className="flex justify-start sm:justify-end">
+              <div
+                role="tablist"
+                className="inline-flex rounded-full p-1 bg-slate-900/6 border border-slate-900/8 dark:bg-white/6 dark:border-white/10"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={!showAll}
+                  onClick={() => setShowAll(false)}
+                  className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                    !showAll
+                      ? 'bg-white text-slate-900 shadow-sm dark:bg-sky-400/25 dark:text-white'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-sky-200/70 dark:hover:text-white'
+                  }`}
+                >
+                  {t.collection.filterResetsOnly(resetItems.length)}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={showAll}
+                  onClick={() => setShowAll(true)}
+                  className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                    showAll
+                      ? 'bg-white text-slate-900 shadow-sm dark:bg-sky-400/25 dark:text-white'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-sky-200/70 dark:hover:text-white'
+                  }`}
+                >
+                  {t.collection.filterAllEvents(allItems.length)}
+                </button>
+              </div>
+            </div>
+
+            {/* Field guide: every Power Moon variant rendered in 3D */}
+            {thumbnails && (
+              <div className="mt-5">
             <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-sky-200/60">
               {t.collection.galleryHeading}
             </h3>
@@ -232,6 +260,8 @@ export function MoonCollection({
             );
           })}
         </div>
+          </div>
+        )}
       </div>
     </section>
   );

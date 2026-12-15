@@ -106,6 +106,17 @@ html.dark body {
   }
 }
 
+@keyframes vote-pop {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -28px) scale(1.15);
+  }
+}
+
 .animate-float-slow {
   animation: float-slow 5.5s ease-in-out infinite;
 }
@@ -120,6 +131,10 @@ html.dark body {
 
 .animate-ribbon-pop {
   animation: ribbon-pop 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-vote-pop {
+  animation: vote-pop 650ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
