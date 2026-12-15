@@ -31,6 +31,12 @@ export interface Dictionary {
     description: string;
     retry: string;
   };
+  live: {
+    updatedLive: (timeStr: string) => string;
+    snapshotNote: string;
+    newResetToast: (count: number) => string;
+    dismiss: string;
+  };
   hero: {
     statusYes: string;
     statusNo: string;
@@ -132,6 +138,15 @@ const en: Dictionary = {
     title: 'Could not reach the Odyssey',
     description: 'Failed to load quota reset history. Please try again in a moment.',
     retry: 'Retry',
+  },
+  live: {
+    updatedLive: (timeStr) => `Live data · updated ${timeStr}`,
+    snapshotNote: 'Offline snapshot (live source unreachable)',
+    newResetToast: (count) =>
+      count === 1
+        ? 'A quota reset just landed — the page has been updated'
+        : `${count} quota resets just landed — the page has been updated`,
+    dismiss: 'Dismiss',
   },
   hero: {
     statusYes: 'RESET LANDED TODAY!',
@@ -264,6 +279,13 @@ const zh: Dictionary = {
     title: '暂时联系不上奥德赛号',
     description: '额度重置数据加载失败，请稍后重试。',
     retry: '重新加载',
+  },
+  live: {
+    updatedLive: (timeStr) => `实时数据 · 更新于 ${timeStr}`,
+    snapshotNote: '离线快照（实时数据源暂时连不上）',
+    newResetToast: (count) =>
+      count === 1 ? '刚刚有一次额度重置，页面已更新' : `刚刚有 ${count} 次额度重置，页面已更新`,
+    dismiss: '知道了',
   },
   hero: {
     statusYes: '今天重置了！',
@@ -405,5 +427,15 @@ export function formatDateTime(iso: string, locale: Locale): string {
     hour: '2-digit',
     minute: '2-digit',
     timeZoneName: 'short',
+  }).format(date);
+}
+
+/** Local-time clock for "updated HH:MM" labels; falls back to the raw string. */
+export function formatClock(iso: string, locale: Locale): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat(locale === 'zh' ? 'zh-CN' : 'en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
   }).format(date);
 }

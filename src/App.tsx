@@ -1,15 +1,24 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, RotateCcw } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, RotateCcw, X } from 'lucide-react';
 import { HeroStage } from '@/src/components/HeroStage';
 import { KingdomBackdrop } from '@/src/components/KingdomBackdrop';
 import { MoonCollection } from '@/src/components/MoonCollection';
 import { MoonDetailModal } from '@/src/components/MoonDetailModal';
 import { OdysseyLog } from '@/src/components/OdysseyLog';
 import { TopHud } from '@/src/components/TopHud';
-import { getDictionary, type Locale } from '@/src/lib/i18n';
+import { formatClock, getDictionary, type Locale } from '@/src/lib/i18n';
+import {
+  MIN_POLL_GAP_MS,
+  POLL_INTERVAL_MS,
+  SNAPSHOT_RESETS_URL,
+  UPSTREAM_RESETS_URL,
+  fetchResetsPayload,
+  findNewResets,
+  type DataSource,
+} from '@/src/lib/liveData';
 import { assignResetMoons, type DecoratedResetEvent } from '@/src/lib/moons';
 import { computeStats } from '@/src/lib/stats';
-import type { ResetsPayload } from '@/src/lib/types';
+import type { ResetEvent, ResetsPayload } from '@/src/lib/types';
 
 const THEME_STORAGE_KEY = 'gemini-reset-theme';
 const LANG_STORAGE_KEY = 'gemini-reset-lang';
@@ -44,7 +53,13 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedItem, setSelectedItem] = useState<DecoratedResetEvent | null>(null);
-  const [now] = useState<Date>(() => new Date());
+  const [now, setNow] = useState<Date>(() => new Date());
+  const [source, setSource] = useState<DataSource>('snapshot');
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const [freshResets, setFreshResets] = useState<ResetEvent[]>([]);
+  const latestPayloadRef = useRef<ResetsPayload | null>(null);
+  const lastPollAtRef = useRef(0);
+  const pollingRef = useRef(false);
 
   const t = getDictionary(locale);
   const isDark = theme === 'dark';
@@ -73,29 +88,74 @@ export default function App() {
     }
   }, [locale, t.meta.pageTitle]);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  // One loader for the first paint and for background refreshes: the upstream tracker first
+  // (CORS is open, edge-cached 5 min), the bundled snapshot as fallback. A background refresh
+  // never touches the loading or error state — it only replaces data on success, so a flaky
+  // upstream degrades to "still showing the last good data" instead of an error screen.
+  const loadData = useCallback(async (opts: { initial: boolean }) => {
+    if (pollingRef.current) return;
+    pollingRef.current = true;
     try {
-      const resetsRes = await fetch('/data/resets.json');
-      if (!resetsRes.ok) {
-        throw new Error(`HTTP ${resetsRes.status}`);
+      let payload = await fetchResetsPayload(UPSTREAM_RESETS_URL, { cache: 'no-cache' });
+      let nextSource: DataSource = 'upstream';
+      if (!payload) {
+        payload = await fetchResetsPayload(SNAPSHOT_RESETS_URL);
+        nextSource = 'snapshot';
       }
-      const resetsJson = (await resetsRes.json()) as ResetsPayload;
-      if (!resetsJson || !Array.isArray(resetsJson.data)) {
-        throw new Error('Malformed resets.json payload');
+      lastPollAtRef.current = Date.now();
+      if (!payload) {
+        if (opts.initial) setError('Failed to load data');
+        return;
       }
-      setResetsData(resetsJson);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load data');
+      const arrived = findNewResets(latestPayloadRef.current, payload);
+      latestPayloadRef.current = payload;
+      setResetsData(payload);
+      setSource(nextSource);
+      setUpdatedAt(new Date());
+      setError(null);
+      if (!opts.initial && arrived.length > 0) {
+        setFreshResets((prev) => [...arrived, ...prev]);
+      }
     } finally {
+      pollingRef.current = false;
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void loadData();
+    void loadData({ initial: true });
   }, [loadData]);
+
+  // Background refresh: every POLL_INTERVAL_MS, and again when the tab comes back to the
+  // foreground (throttled by MIN_POLL_GAP_MS so quick tab flips do not hammer the upstream).
+  useEffect(() => {
+    const timer = window.setInterval(() => void loadData({ initial: false }), POLL_INTERVAL_MS);
+    const onForeground = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastPollAtRef.current < MIN_POLL_GAP_MS) return;
+      void loadData({ initial: false });
+    };
+    document.addEventListener('visibilitychange', onForeground);
+    window.addEventListener('focus', onForeground);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onForeground);
+      window.removeEventListener('focus', onForeground);
+    };
+  }, [loadData]);
+
+  // "Day N since the last reset" has to roll over on its own, so `now` ticks once a minute.
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // The "a reset just landed" toast clears itself after half a minute (or on dismiss).
+  useEffect(() => {
+    if (freshResets.length === 0) return;
+    const timer = window.setTimeout(() => setFreshResets([]), 30_000);
+    return () => window.clearTimeout(timer);
+  }, [freshResets]);
 
   const stats = useMemo(
     () => (resetsData ? computeStats(resetsData.data, now) : null),
@@ -165,7 +225,7 @@ export default function App() {
             </p>
             <button
               type="button"
-              onClick={() => void loadData()}
+              onClick={() => void loadData({ initial: !resetsData })}
               className="mt-5 inline-flex items-center gap-2 rounded-full bg-amber-400 px-5 py-2.5 font-display text-sm font-bold text-amber-950 shadow-md transition hover:scale-[1.03] active:scale-95 cursor-pointer"
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
@@ -192,10 +252,41 @@ export default function App() {
             />
 
             {/* Supporting Cast 2: Whisper-quiet Flight Log & Footer */}
-            <OdysseyLog stats={stats} meta={resetsData.meta} locale={locale} />
+            <OdysseyLog
+              stats={stats}
+              meta={resetsData.meta}
+              locale={locale}
+              source={source}
+              updatedAt={updatedAt}
+            />
           </>
         )}
       </main>
+
+      {/* Only shows when a background refresh discovers a reset that was not there at load time. */}
+      {freshResets.length > 0 && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed inset-x-0 bottom-5 z-50 flex justify-center px-4"
+        >
+          <div className="pointer-events-auto inline-flex max-w-full items-center gap-3 rounded-full py-2.5 pl-5 pr-2 text-sm font-semibold backdrop-blur-md odyssey-pill bg-white/90 text-slate-900 border border-white/70 shadow-lg dark:bg-slate-900/80 dark:text-amber-100 dark:border-white/15">
+            <span
+              aria-hidden="true"
+              className="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-400 animate-pulse"
+            />
+            <span>{t.live.newResetToast(freshResets.length)}</span>
+            <button
+              type="button"
+              onClick={() => setFreshResets([])}
+              className="inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs font-bold cursor-pointer transition hover:scale-[1.03] active:scale-95 bg-amber-400 text-amber-950"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t.live.dismiss}</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       <MoonDetailModal
         item={selectedItem}

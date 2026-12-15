@@ -20,9 +20,9 @@
 
 ## 数据
 
-- `public/data/resets.json`：全部事件（最新在前）。`kind` 为 `reset` 的才是重置；`limit_change` 是额度调整，不计入任何重置统计。
-- `public/data/summary.json`：上游预计算的汇总数字与术语定义，只用于交叉核对；页面上的数字全部由 `resets.json` 现算（`src/lib/stats.ts`）。
-- 快照日期见页面底部「Data snapshot」。更新数据：用上游的 [resets.json](https://gemini-resets.com/data/resets.json) 与 [summary.json](https://gemini-resets.com/data/summary.json) 覆盖这两个文件后重新构建。
+- **数据流**：页面打开时先向 [gemini-resets.com/data/resets.json](https://gemini-resets.com/data/resets.json) 取最新数据（上游允许跨域读取、边缘缓存 5 分钟），取不到才退回自带的 `public/data/resets.json` 快照；之后每 5 分钟、以及标签页切回前台时自动重取，所以新重置发布后十来分钟内页面会自己更新，不需要重新部署（逻辑在 `src/lib/liveData.ts`）。
+- 后台刷新发现新重置时，页面弹一条提示并更新主角；页脚显示「实时数据 · 更新于 HH:MM」，连不上上游时显示「离线快照」。
+- `public/data/resets.json`：兜底用的快照（全部事件，最新在前）。`kind` 为 `reset` 的才是重置；`limit_change` 是额度调整，不计入任何重置统计。`public/data/summary.json`：上游预计算的汇总与术语定义，只用于交叉核对；页面上的数字全部现算（`src/lib/stats.ts`）。
 
 ## 开发
 

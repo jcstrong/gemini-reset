@@ -1,15 +1,18 @@
 import { useState } from 'react';
 import { ChevronDown, ExternalLink } from 'lucide-react';
-import { formatShortDate, getDictionary, type Locale } from '@/src/lib/i18n';
+import { formatClock, formatShortDate, getDictionary, type Locale } from '@/src/lib/i18n';
+import type { DataSource } from '@/src/lib/liveData';
 import type { ComputedStats, ResetsMeta } from '@/src/lib/types';
 
 interface OdysseyLogProps {
   stats: ComputedStats;
   meta: ResetsMeta;
   locale: Locale;
+  source: DataSource;
+  updatedAt: Date | null;
 }
 
-export function OdysseyLog({ stats, meta, locale }: OdysseyLogProps) {
+export function OdysseyLog({ stats, meta, locale, source, updatedAt }: OdysseyLogProps) {
   const t = getDictionary(locale);
   const [expanded, setExpanded] = useState(false);
 
@@ -216,7 +219,15 @@ export function OdysseyLog({ stats, meta, locale }: OdysseyLogProps) {
             {meta.attribution.license}
           </a>
           <span className="opacity-50">·</span>
-          <span>{t.log.updatedAt(formatShortDate(meta.generated_at, locale))}</span>
+          {source === 'upstream' && updatedAt ? (
+            <span>{t.live.updatedLive(formatClock(updatedAt.toISOString(), locale))}</span>
+          ) : (
+            <>
+              <span>{t.log.updatedAt(formatShortDate(meta.generated_at, locale))}</span>
+              <span className="opacity-50">·</span>
+              <span>{t.live.snapshotNote}</span>
+            </>
+          )}
         </div>
 
         <p>{t.log.unofficialNote}</p>
