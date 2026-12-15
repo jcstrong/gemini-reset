@@ -48,7 +48,7 @@ export function getMoonThumbnails(): Record<MoonVariantId, string> | null {
 
       const rig = buildOdysseyMoonRig(spec, sharedGeo, {
         prismaticAura: true,
-        auraOpacity: 0.34,
+        auraOpacity: 0.42,
       });
       rig.root.rotation.y = moonPose(spec);
       rig.root.rotation.x = 0.06;
