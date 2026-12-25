@@ -6,6 +6,7 @@ import {
   ALL_MOON_VARIANTS,
   GHOST_CRYSTAL_MOON,
   ODYSSEY_MOON_PALETTE,
+  shouldShowLastResetMoon,
   type DecoratedResetEvent,
   type OdysseyMoonSpec,
 } from '@/src/lib/moons';
@@ -92,13 +93,16 @@ export function HeroStage({
   }, []);
 
   const isRealResetToday = stats.resetLandedTodayUtc;
+  const isRecentResetMoon = shouldShowLastResetMoon(stats);
   const isShowingResetState = isRealResetToday || previewActive;
 
   const activeMoonSpec: OdysseyMoonSpec = isRealResetToday
     ? (lastResetDecorated?.moon ?? ODYSSEY_MOON_PALETTE[0])
     : previewActive
       ? PREVIEW_VARIANTS[previewColorIndex % PREVIEW_VARIANTS.length]
-      : GHOST_CRYSTAL_MOON;
+      : isRecentResetMoon
+        ? (lastResetDecorated?.moon ?? ODYSSEY_MOON_PALETTE[0])
+        : GHOST_CRYSTAL_MOON;
 
   const activeMoonCopy = t.moons[activeMoonSpec.id];
   const lastMoonCopy = lastResetDecorated?.moon
@@ -206,7 +210,9 @@ export function HeroStage({
           ariaLabel={
             isShowingResetState
               ? t.hero.canvasAriaReset(activeMoonCopy.name)
-              : t.hero.canvasAriaNoReset
+              : isRecentResetMoon
+                ? t.hero.canvasAriaRecentReset(activeMoonCopy.name, stats.daysSinceLast)
+                : t.hero.canvasAriaNoReset
           }
           className="h-[270px] w-full max-w-[400px] sm:h-[340px] sm:max-w-[490px]"
         />

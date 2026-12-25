@@ -1,5 +1,8 @@
 import { isResetEvent, sortEventsAsc } from './stats';
-import type { ResetEvent } from './types';
+import type { ComputedStats, ResetEvent } from './types';
+
+/** Number of days after the latest reset during which its solid Power Moon stays displayed. */
+export const RECENT_RESET_MOON_WINDOW_DAYS = 3;
 
 export type MoonColorId =
   | 'yellow'
@@ -316,4 +319,16 @@ export function assignResetMoons(events: ResetEvent[]): {
     byId,
     nextMoon,
   };
+}
+
+/**
+ * Returns true if the hero stage should display the latest reset's solid Power Moon
+ * instead of the translucent ghostly crystal moon: either a reset landed today (UTC),
+ * or it has been at most 3 days since the last reset.
+ */
+export function shouldShowLastResetMoon(
+  stats: Pick<ComputedStats, 'resetLandedTodayUtc' | 'lastReset' | 'daysSinceLast'>
+): boolean {
+  if (stats.resetLandedTodayUtc) return true;
+  return stats.lastReset !== null && stats.daysSinceLast <= RECENT_RESET_MOON_WINDOW_DAYS;
 }

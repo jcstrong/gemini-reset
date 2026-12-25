@@ -2,7 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { assignResetMoons, ODYSSEY_MOON_PALETTE } from './moons';
+import {
+  assignResetMoons,
+  ODYSSEY_MOON_PALETTE,
+  shouldShowLastResetMoon,
+} from './moons';
 import {
   buildWaitTimeline,
   computeStats,
@@ -189,4 +193,29 @@ test('buildWaitTimeline orders gaps chronologically and appends ongoing wait whe
   const dec5Timeline = buildWaitTimeline(dec5Stats);
   assert.equal(dec5Timeline.length, dec5Stats.gaps.length);
   assert.equal(dec5Timeline.some((p) => p.isOngoing), false);
+});
+
+test('shouldShowLastResetMoon stays true for 3 days after the last reset and switches to ghost after', () => {
+  // Latest reset in snapshot is 2026-12-05T19:03:00Z
+  const sameDayStats = computeStats(resetsPayload.data, new Date('2026-12-05T23:59:00.000Z'));
+  assert.equal(shouldShowLastResetMoon(sameDayStats), true);
+
+  const day1Stats = computeStats(resetsPayload.data, new Date('2026-12-06T20:00:00.000Z'));
+  assert.equal(day1Stats.resetLandedTodayUtc, false);
+  assert.equal(day1Stats.daysSinceLast, 1);
+  assert.equal(shouldShowLastResetMoon(day1Stats), true);
+
+  const day3Stats = computeStats(resetsPayload.data, new Date('2026-12-08T19:03:00.000Z'));
+  assert.equal(day3Stats.resetLandedTodayUtc, false);
+  assert.equal(day3Stats.daysSinceLast, 3);
+  assert.equal(shouldShowLastResetMoon(day3Stats), true);
+
+  const day4Stats = computeStats(resetsPayload.data, new Date('2026-12-09T19:03:00.000Z'));
+  assert.equal(day4Stats.resetLandedTodayUtc, false);
+  assert.equal(day4Stats.daysSinceLast, 4);
+  assert.equal(shouldShowLastResetMoon(day4Stats), false);
+
+  // Empty history never shows a reset moon
+  const emptyStats = computeStats([], new Date('2026-12-06T00:00:00.000Z'));
+  assert.equal(shouldShowLastResetMoon(emptyStats), false);
 });

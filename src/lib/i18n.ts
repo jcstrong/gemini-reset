@@ -60,6 +60,7 @@ export interface Dictionary {
     scrollToMoons: (count: number) => string;
     canvasAriaNoReset: string;
     canvasAriaReset: (moonName: string) => string;
+    canvasAriaRecentReset: (moonName: string, days: number) => string;
   };
   collection: {
     heading: string;
@@ -187,6 +188,8 @@ const en: Dictionary = {
     scrollToMoons: (count) => `${count} Collected Moons`,
     canvasAriaNoReset: 'Interactive 3D translucent ghostly-blue crystal moon indicating no reset today',
     canvasAriaReset: (moonName) => `Interactive 3D glowing ${moonName} Power Moon celebrating today's reset`,
+    canvasAriaRecentReset: (moonName, days) =>
+      `Interactive 3D glowing ${moonName} Power Moon from the reset ${days} ${days === 1 ? 'day' : 'days'} ago`,
   },
   collection: {
     heading: 'Collected Power Moons',
@@ -261,7 +264,7 @@ const en: Dictionary = {
       },
       {
         q: 'Why is the moon ghostly crystal blue?',
-        a: 'Just like already-collected moons in Super Mario Odyssey, a translucent ghostly-blue crystal moon means no new reset has landed today (UTC). When a reset drops, it lights up in the next solid Kingdom color.',
+        a: 'Just like already-collected moons in Super Mario Odyssey, a translucent ghostly-blue crystal moon appears once more than 3 days have passed since the last reset. When a reset drops, it lights up in the next solid Kingdom color and stays glowing for 3 days.',
       },
       {
         q: 'How are the 10 moon colors picked?',
@@ -344,6 +347,8 @@ const zh: Dictionary = {
     scrollToMoons: (count) => `已收集的 ${count} 颗月亮`,
     canvasAriaNoReset: '可交互 3D 半透明幽灵蓝水晶月亮，表示今天尚未重置额度',
     canvasAriaReset: (moonName) => `可交互 3D 发光${moonName}，庆祝今天重置了额度`,
+    canvasAriaRecentReset: (moonName, days) =>
+      `可交互 3D 发光${moonName}，展示 ${days} 天前重置那天的力量之月`,
   },
   collection: {
     heading: '力量之月收集架',
@@ -417,7 +422,7 @@ const zh: Dictionary = {
       },
       {
         q: '为什么今天是半透明幽灵蓝水晶月亮？',
-        a: '致敬《马里奥奥德赛》里已拿过的透明蓝月亮：当 UTC 今天还没发新重置时，主角保持半透明幽灵蓝水晶态；一旦官方宣布重置，它会立刻点亮成下一颗饱满发光的实体王国月亮。',
+        a: '致敬《马里奥奥德赛》里已拿过的透明蓝月亮：当距离上次重置超过 3 天时，主角会切换为半透明幽灵蓝水晶态；一旦官方宣布重置，它会点亮成下一颗饱满发光的实体王国月亮，并在重置后的 3 天内持续展示。',
       },
       {
         q: '10 种颜色是如何轮流的？',
