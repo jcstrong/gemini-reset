@@ -38,6 +38,12 @@
 
 本地联调：`npm run build && npx wrangler pages dev dist --d1 DB --port 8788`（本地模拟 D1，无需登录），配合 `npm run dev`，vite 已把 `/api` 代理到 8788。只跑 `npm run dev` 也行，此时点数退回本地模式。
 
+## 观测：怎么查真实点击与流量（2026-12-30 核过一次）
+
+- **点击**：`votes` 表只有一行总数，没有按次记录，分不出谁点的。审计走 Cloudflare GraphQL（账户级）的 `d1QueriesAdaptiveGroups`：`databaseId` + `date_geq` 过滤，按 `datetimeHour` / `query` 分组——`…ON CONFLICT…` 那条 UPSERT 的执行次数 ≈ 投票数，`SELECT` 次数 ≈ 页面加载数。查询日志有保留期（实测只回 ~15 天）且与总数有少量出入，计数器为准。
+- **流量**：页面每次加载会 GET `/api/votes` 一次，所以 `pagesFunctionsInvocationsAdaptiveGroups`（`scriptName: pages-worker--26689429-production`）的 requests ≈ 执行了 JS 的页面加载数（含跑 JS 的爬虫/链接预览，拆不出 UA）。本项目没开 Cloudflare Web Analytics（RUM 无数据），要 visits 口径先去 Pages 控制台开。
+- 基线（12-15 上线 → 12-30）：函数请求共 36.6k（上线周 5 天 ~30k、12-20~22 归零、之后 ~1.3-1.8k/天）；投票 100 票，日志可见 88 票、集中在 8 个单小时时段（12-15/16/18 联调自点 + 12-27/28 紧跟 12-26 重部署的两波），12-29 起零票。
+
 ## 开发
 
 Node 20+（本地实测 Node 26 / npm 11，CI 用 Node 24）。
