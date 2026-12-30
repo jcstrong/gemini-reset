@@ -38,11 +38,12 @@
 
 本地联调：`npm run build && npx wrangler pages dev dist --d1 DB --port 8788`（本地模拟 D1，无需登录），配合 `npm run dev`，vite 已把 `/api` 代理到 8788。只跑 `npm run dev` 也行，此时点数退回本地模式。
 
-## 观测：怎么查真实点击与流量（2026-12-30 核过一次）
+## 观测：怎么查真实点击与真人访问（2026-12-30 核过一次）
 
-- **点击**：`votes` 表只有一行总数，没有按次记录，分不出谁点的。审计走 Cloudflare GraphQL（账户级）的 `d1QueriesAdaptiveGroups`：`databaseId` + `date_geq` 过滤，按 `datetimeHour` / `query` 分组——`…ON CONFLICT…` 那条 UPSERT 的执行次数 ≈ 投票数，`SELECT` 次数 ≈ 页面加载数。查询日志有保留期（实测只回 ~15 天）且与总数有少量出入，计数器为准。
-- **流量**：页面每次加载会 GET `/api/votes` 一次，所以 `pagesFunctionsInvocationsAdaptiveGroups`（`scriptName: pages-worker--26689429-production`）的 requests ≈ 执行了 JS 的页面加载数（含跑 JS 的爬虫/链接预览，拆不出 UA）。本项目没开 Cloudflare Web Analytics（RUM 无数据），要 visits 口径先去 Pages 控制台开。
-- 基线（12-15 上线 → 12-30）：函数请求共 36.6k（上线周 5 天 ~30k、12-20~22 归零、之后 ~1.3-1.8k/天）；投票 100 票，日志可见 88 票、集中在 8 个单小时时段（12-15/16/18 联调自点 + 12-27/28 紧跟 12-26 重部署的两波），12-29 起零票。
+- **点击**：`votes` 表只有一行总数，没有按次记录，分不出谁点的。审计走 Cloudflare GraphQL（账户级）`d1QueriesAdaptiveGroups`：`databaseId` + `date_geq` 过滤，按 `datetimeHour` / `query` 分组——`…ON CONFLICT…` 那条 UPSERT 的执行次数 ≈ 投票数。查询日志有保留期（实测只回 ~15 天）且与总数有少量出入，计数器为准。
+- **别把 Function 调用量当页面加载**：页面开着且可见时每 15 秒轮询一次 `/api/votes`（`src/lib/votes.ts` 的 `POLL_INTERVAL_MS`，切回前台也拉一次），一个标签页 = 240 请求/小时。`pagesFunctionsInvocationsAdaptiveGroups`（`scriptName: pages-worker--26689429-production`）的 requests 绝大部分是开着的标签页在轮询，上线周单日 ~1 万是开发时开着的几个标签页。
+- **真人访问看 Cloudflare 账户级 HTTP Traffic**：面板数字 = GraphQL `httpRequestsAdaptiveGroups` 里 `requestSource: "eyeball"` 的行；自定义域和 `*.pages.dev` 都在，用 `clientRequestHTTPHost_in` 一起过滤。"Visits" 的官方定义只是「referer 不等于本域的 HTML 响应」，不是人头数。按 `userAgent` + `clientIP` 分组后要剔除：自己的出口（SG 代理 34.177.92.76、家庭 IPv6 前缀 240e:305:…）、Hearth 的探活（`Go-http-client/2.0` 每分钟 1 次 = 162 上 `hearth serve`，Go 二进制；`hearth-embed-check` 每小时 1 次）、已知爬虫/扫描段、以及机房 IP 上轮换 UA 的无头浏览器舰队（AWS/GCP/WARP，签名一致：4–7 请求、1–2 次 API、248 KB 资源）。真人会话的标志：住宅 IP + 真实浏览器 UA + `/api/votes` 轮询 ≥ 5（停留 >75 秒）。
+- 基线（12-14 → 12-30）：两个域名共 65k 请求 / 25.8k visits，其中自己的 61.4k / 24.4k；非自己 3.8k 请求 / 1.4k visits（482 个 IP）几乎全是爬虫；唯一像真人的会话是一个中国电信住宅 IPv6（12-28 09–10 点 CST，37 分钟、9 次翻页、0 投票；未排除是站长本人在别的网络）。100 票全部是站长自点。本项目没开 Cloudflare Web Analytics（RUM 无数据）。
 
 ## 开发
 
